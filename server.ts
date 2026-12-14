@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { requireAuth } from './src/middleware/auth.ts';
+import { authRouter } from './src/routes/authRouter.ts';
 import { bookingsRouter } from './src/routes/bookingsRouter.ts';
 import { vendorsRouter } from './src/routes/vendorsRouter.ts';
 import { paymentsRouter } from './src/routes/paymentsRouter.ts';
@@ -25,7 +26,10 @@ async function startServer() {
     res.json({ status: 'ok', service: 'PackYatra Accounting System API' });
   });
 
-  // Protected API routes (Firebase Auth ID Token + Role-Based Authorization)
+  // Role-based login & session auth endpoints (/setup-status, /setup-admin, /login, /me, /change-password)
+  app.use('/api/auth', authRouter);
+
+  // Protected API routes (PackYatra JWT or Firebase Auth ID Token + Role-Based Authorization)
   app.use('/api/bookings', requireAuth, bookingsRouter);
   app.use('/api/vendors', requireAuth, vendorsRouter);
   app.use('/api', requireAuth, paymentsRouter);

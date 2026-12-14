@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Box, CircularProgress, CssBaseline, ThemeProvider, Typography } from '@mui/material';
 import { packYatraTheme } from './theme/theme.ts';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
@@ -22,7 +22,8 @@ import { UserManagementPage } from './pages/UserManagementPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 
 const AppRoutes: React.FC = () => {
-  const { firebaseUser, profile, loading } = useAuth();
+  const { profile, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -35,7 +36,7 @@ const AppRoutes: React.FC = () => {
     );
   }
 
-  if (!firebaseUser || !profile) {
+  if (!profile || location.pathname === '/login') {
     return <LoginScreen />;
   }
 

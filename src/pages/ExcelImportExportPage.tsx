@@ -62,9 +62,9 @@ function excelSerialToIso(value: unknown): string {
 }
 
 export const ExcelImportExportPage: React.FC = () => {
-  const { profile } = useAuth();
+  const { profile, canEditBookings, canManagePayments } = useAuth();
   const { showToast } = useToast();
-  const canImport = profile?.roleName === 'Admin' || profile?.roleName === 'Operations' || profile?.roleName === 'Accountant';
+  const canImport = canEditBookings || canManagePayments;
 
   const [fileName, setFileName] = useState('');
   const [parsedRows, setParsedRows] = useState<ParsedImportRow[]>([]);

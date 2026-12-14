@@ -16,17 +16,28 @@ public class Role
     [Key] public int RoleId { get; set; }
     [Required, MaxLength(50)] public string Name { get; set; } = string.Empty;
     [MaxLength(300)] public string Description { get; set; } = string.Empty;
+    public bool IsSystem { get; set; } = false;
+    public bool CanEditBookings { get; set; } = false;
+    public bool CanDeleteBookings { get; set; } = false;
+    public bool CanManagePayments { get; set; } = false;
+    public bool CanManageTax { get; set; } = false;
+    public bool CanManageSettingsAndUsers { get; set; } = false;
+    public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
 }
 
 public class User : AuditableEntity
 {
     [Key] public int UserId { get; set; }
+    [Required, MaxLength(80)] public string Username { get; set; } = string.Empty;
     [Required, MaxLength(180)] public string Email { get; set; } = string.Empty;
     [Required, MaxLength(150)] public string DisplayName { get; set; } = string.Empty;
-    [Required] public string PasswordHash { get; set; } = string.Empty;
+    [Required, MaxLength(500)] public string PasswordHash { get; set; } = string.Empty;
     public int RoleId { get; set; }
     public Role? Role { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime? LastLoginDate { get; set; }
+    public int FailedLoginAttempts { get; set; } = 0;
+    public bool IsLocked { get; set; } = false;
 }
 
 public class Customer : AuditableEntity

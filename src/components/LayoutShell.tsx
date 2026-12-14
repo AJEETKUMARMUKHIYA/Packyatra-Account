@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Box,
@@ -33,8 +33,20 @@ import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
+import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
+import {
+  Alert,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+} from '@mui/material';
+import { api, extractErrorMessage } from '../lib/api.ts';
 import { useAuth } from '../context/AuthContext.tsx';
+import { useToast } from '../context/ToastContext.tsx';
 
 const DRAWER_WIDTH = 256;
 
@@ -110,10 +122,45 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdSaving, setPwdSaving] = useState(false);
   const location = useLocation();
-  const { profile, signOutUser, canManageSettingsAndUsers } = useAuth();
+  const navigate = useNavigate();
+  const { profile, signOutUser, refreshProfile, canManageSettingsAndUsers } = useAuth();
+  const { showToast } = useToast();
 
   const currentTitle = PAGE_TITLES[location.pathname] || 'PackYatra Accounting System';
+
+  const handleLogout = async () => {
+    setAnchorEl(null);
+    setMobileOpen(false);
+    await signOutUser();
+    navigate('/login', { replace: true });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError(null);
+    setPwdSaving(true);
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: profile?.hasPassword ? currentPassword : undefined,
+        newPassword,
+      });
+      showToast('Login password updated successfully.', 'success');
+      setPwdOpen(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      await refreshProfile();
+    } catch (err) {
+      setPwdError(extractErrorMessage(err, 'Failed to update password.'));
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const sidebarContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: '#FFFFFF' }}>
@@ -201,13 +248,38 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
       </Box>
 
       <Divider />
-      <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#F8FAFC' }}>
-        <Typography variant="caption" sx={{ color: '#475569', display: 'block', fontWeight: 500 }}>
-          {profile?.displayName}
-        </Typography>
-        <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
-          Role: {profile?.roleName}
-        </Typography>
+      <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="caption" noWrap sx={{ color: '#0F172A', display: 'block', fontWeight: 600 }}>
+            {profile?.displayName}
+          </Typography>
+          <Typography variant="caption" noWrap sx={{ color: '#64748B', display: 'block' }}>
+            Role: {profile?.roleName}
+          </Typography>
+        </Box>
+        <Button
+          fullWidth
+          size="small"
+          variant="outlined"
+          color="error"
+          startIcon={<LogoutIcon fontSize="small" />}
+          onClick={handleLogout}
+          sx={{
+            justifyContent: 'center',
+            borderColor: '#FECACA',
+            bgcolor: '#FFFFFF',
+            color: '#DC2626',
+            fontWeight: 600,
+            fontSize: '0.8rem',
+            py: 0.6,
+            '&:hover': {
+              borderColor: '#FCA5A5',
+              bgcolor: '#FEF2F2',
+            },
+          }}
+        >
+          Logout
+        </Button>
       </Box>
     </Box>
   );
@@ -280,7 +352,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
               </Typography>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0 }}>
               <Button
                 onClick={(e) => setAnchorEl(e.currentTarget)}
                 endIcon={<KeyboardArrowDownIcon />}
@@ -293,7 +365,29 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   fontSize: '0.82rem',
                 }}
               >
-                {profile?.displayName || profile?.email} · {profile?.roleName}
+                {profile?.displayName || profile?.username} · {profile?.roleName}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                startIcon={<LogoutIcon fontSize="small" />}
+                onClick={handleLogout}
+                sx={{
+                  display: { xs: 'none', sm: 'inline-flex' },
+                  borderColor: '#FECACA',
+                  color: '#DC2626',
+                  px: 1.5,
+                  py: 0.7,
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  '&:hover': {
+                    borderColor: '#FCA5A5',
+                    bgcolor: '#FEF2F2',
+                  },
+                }}
+              >
+                Logout
               </Button>
               <Menu
                 anchorEl={anchorEl}
@@ -307,19 +401,39 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
                     {profile?.displayName}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    {profile?.email}
+                    @{profile?.username || profile?.email}
                   </Typography>
                 </Box>
                 <Divider />
                 <MenuItem
                   onClick={() => {
                     setAnchorEl(null);
-                    signOutUser();
+                    setPwdError(null);
+                    setCurrentPassword('');
+                    setNewPassword('');
+                    setPwdOpen(true);
                   }}
+                  sx={{ fontSize: '0.85rem', gap: 1 }}
+                >
+                  <KeyOutlinedIcon fontSize="small" />
+                  {profile?.hasPassword ? 'Change Password' : 'Set Login Password'}
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setAnchorEl(null);
+                    navigate('/login');
+                  }}
+                  sx={{ fontSize: '0.85rem', gap: 1 }}
+                >
+                  <LoginOutlinedIcon fontSize="small" />
+                  Login Page / Switch Role
+                </MenuItem>
+                <MenuItem
+                  onClick={handleLogout}
                   sx={{ color: '#DC2626', fontSize: '0.85rem', gap: 1 }}
                 >
                   <LogoutIcon fontSize="small" />
-                  Sign out
+                  Logout
                 </MenuItem>
               </Menu>
             </Box>
@@ -330,6 +444,45 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
           {children}
         </Box>
       </Box>
+
+      <Dialog open={pwdOpen} onClose={() => setPwdOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>
+          {profile?.hasPassword ? 'Change Login Password' : 'Set Login Password'}
+        </DialogTitle>
+        <form onSubmit={handleChangePassword}>
+          <DialogContent dividers>
+            {pwdError && <Alert severity="error" sx={{ mb: 2 }}>{pwdError}</Alert>}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {profile?.hasPassword && (
+                <TextField
+                  label="Current Password"
+                  type="password"
+                  size="small"
+                  fullWidth
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              )}
+              <TextField
+                label="New Password (min 6 chars)"
+                type="password"
+                size="small"
+                fullWidth
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2 }}>
+            <Button onClick={() => setPwdOpen(false)} color="inherit">Cancel</Button>
+            <Button type="submit" variant="contained" disabled={pwdSaving}>
+              {pwdSaving ? 'Updating...' : 'Save Password'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </Box>
   );
 };

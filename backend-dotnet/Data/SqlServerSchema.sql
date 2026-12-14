@@ -4,21 +4,49 @@
 CREATE TABLE Roles (
     RoleId INT IDENTITY(1,1) PRIMARY KEY,
     Name NVARCHAR(50) NOT NULL UNIQUE,
-    Description NVARCHAR(300) NOT NULL
+    Description NVARCHAR(300) NOT NULL,
+    IsSystem BIT NOT NULL DEFAULT 0,
+    CanEditBookings BIT NOT NULL DEFAULT 0,
+    CanDeleteBookings BIT NOT NULL DEFAULT 0,
+    CanManagePayments BIT NOT NULL DEFAULT 0,
+    CanManageTax BIT NOT NULL DEFAULT 0,
+    CanManageSettingsAndUsers BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
+
+IF NOT EXISTS (SELECT 1 FROM Roles WHERE Name = 'Admin')
+    INSERT INTO Roles (Name, Description, IsSystem, CanEditBookings, CanDeleteBookings, CanManagePayments, CanManageTax, CanManageSettingsAndUsers)
+    VALUES ('Admin', 'Full system access, user management, settings, bookings, payments, and reports', 1, 1, 1, 1, 1, 1);
+IF NOT EXISTS (SELECT 1 FROM Roles WHERE Name = 'Accountant')
+    INSERT INTO Roles (Name, Description, IsSystem, CanEditBookings, CanDeleteBookings, CanManagePayments, CanManageTax, CanManageSettingsAndUsers)
+    VALUES ('Accountant', 'Financial records, GST, TDS, token & vendor payments, and reports', 1, 0, 0, 1, 1, 0);
+IF NOT EXISTS (SELECT 1 FROM Roles WHERE Name = 'Operations')
+    INSERT INTO Roles (Name, Description, IsSystem, CanEditBookings, CanDeleteBookings, CanManagePayments, CanManageTax, CanManageSettingsAndUsers)
+    VALUES ('Operations', 'Create and update bookings, view vendor details and MIS', 1, 1, 0, 0, 0, 0);
+IF NOT EXISTS (SELECT 1 FROM Roles WHERE Name = 'Viewer')
+    INSERT INTO Roles (Name, Description, IsSystem, CanEditBookings, CanDeleteBookings, CanManagePayments, CanManageTax, CanManageSettingsAndUsers)
+    VALUES ('Viewer', 'Read-only access to dashboard, MIS, and reports', 1, 0, 0, 0, 0, 0);
 
 CREATE TABLE Users (
     UserId INT IDENTITY(1,1) PRIMARY KEY,
+    Username NVARCHAR(80) NOT NULL UNIQUE,
     Email NVARCHAR(180) NOT NULL UNIQUE,
     DisplayName NVARCHAR(150) NOT NULL,
     PasswordHash NVARCHAR(500) NOT NULL,
     RoleId INT NOT NULL FOREIGN KEY REFERENCES Roles(RoleId),
     IsActive BIT NOT NULL DEFAULT 1,
+    LastLoginDate DATETIME2 NULL,
+    FailedLoginAttempts INT NOT NULL DEFAULT 0,
+    IsLocked BIT NOT NULL DEFAULT 0,
     CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system',
     ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
 );
+
+CREATE INDEX IX_Users_Username ON Users(Username);
+CREATE INDEX IX_Users_Email ON Users(Email);
+CREATE INDEX IX_Users_RoleId ON Users(RoleId);
 
 CREATE TABLE Customers (
     CustomerId INT IDENTITY(1,1) PRIMARY KEY,

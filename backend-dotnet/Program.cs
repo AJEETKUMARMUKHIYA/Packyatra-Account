@@ -16,6 +16,7 @@ builder.Services.AddDbContext<PackYatraDbContext>(options =>
 
 builder.Services.AddScoped<ICalculationService, CalculationService>();
 builder.Services.AddScoped<IBookingRepository, BookingRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddControllers();
 builder.Services.AddFluentValidationAutoValidation();

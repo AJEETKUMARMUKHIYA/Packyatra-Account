@@ -1,6 +1,17 @@
 import axios from 'axios';
 import { auth } from './firebase.ts';
 
+// Keep custom Bearer session tokens strictly in JS memory (never in localStorage or sessionStorage).
+let memorySessionToken: string | null = null;
+
+export function setSessionToken(token: string | null): void {
+  memorySessionToken = token;
+}
+
+export function getSessionToken(): string | null {
+  return memorySessionToken;
+}
+
 export const api = axios.create({
   baseURL: '/api',
   headers: {
@@ -9,6 +20,11 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
+  if (memorySessionToken) {
+    config.headers.Authorization = `Bearer ${memorySessionToken}`;
+    return config;
+  }
+
   await auth.authStateReady();
   const user = auth.currentUser;
   if (user) {

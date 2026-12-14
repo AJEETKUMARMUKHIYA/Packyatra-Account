@@ -12,19 +12,28 @@ import {
 
 export const roles = pgTable('roles', {
   id: serial('id').primaryKey(),
-  name: text('name').notNull().unique(), // Admin, Accountant, Operations, Viewer
+  name: text('name').notNull().unique(), // Built-in: Admin, Accountant, Operations, Viewer + custom roles
   description: text('description').notNull(),
+  isSystem: boolean('is_system').notNull().default(false),
+  canEditBookings: boolean('can_edit_bookings').notNull().default(false),
+  canDeleteBookings: boolean('can_delete_bookings').notNull().default(false),
+  canManagePayments: boolean('can_manage_payments').notNull().default(false),
+  canManageTax: boolean('can_manage_tax').notNull().default(false),
+  canManageSettingsAndUsers: boolean('can_manage_settings_and_users').notNull().default(false),
   createdDate: timestamp('created_date').defaultNow().notNull(),
 });
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  uid: text('uid').unique(), // Firebase Auth UID (populated on first sign-in)
+  uid: text('uid').unique(), // Firebase Auth UID (optional)
+  username: text('username'), // Internal login username (lowercase, enforced unique in app & index)
   email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash'), // Server-hashed scrypt password for internal login
   roleId: integer('role_id').references(() => roles.id),
   roleName: text('role_name').notNull().default('Viewer'), // Admin, Accountant, Operations, Viewer
   isActive: boolean('is_active').notNull().default(true),
+  lastLoginDate: timestamp('last_login_date'),
   createdDate: timestamp('created_date').defaultNow().notNull(),
   modifiedDate: timestamp('modified_date').defaultNow().notNull(),
   createdBy: text('created_by').notNull().default('system'),

@@ -105,9 +105,9 @@ interface VendorDetailResponse {
 }
 
 export const VendorManagementPage: React.FC = () => {
-  const { profile } = useAuth();
+  const { canEditBookings, canManagePayments } = useAuth();
   const { showToast } = useToast();
-  const canEdit = profile?.roleName === 'Admin' || profile?.roleName === 'Accountant' || profile?.roleName === 'Operations';
+  const canEdit = canEditBookings || canManagePayments;
 
   const [vendors, setVendors] = useState<VendorItem[]>([]);
   const [loading, setLoading] = useState(true);

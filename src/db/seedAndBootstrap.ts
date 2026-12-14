@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { count, eq, isNull } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   applicationSettings,
@@ -9,6 +9,7 @@ import {
   roles,
   tdsRecords,
   tokenPayments,
+  users,
   vendorPayments,
   vendors,
 } from './schema.ts';
@@ -61,15 +62,76 @@ export async function ensureBootstrapped(): Promise<void> {
 }
 
 async function runBootstrap(): Promise<void> {
-  // 1. Seed Roles idempotently
+  // 1. Seed Roles & Permissions idempotently
   const defaultRoles = [
-    { name: 'Admin', description: 'Full system access, user management, settings, bookings, payments, and reports' },
-    { name: 'Accountant', description: 'Financial records, GST, TDS, token & vendor payments, and reports' },
-    { name: 'Operations', description: 'Create and update bookings, view vendor details and MIS' },
-    { name: 'Viewer', description: 'Read-only access to dashboard, MIS, and reports' },
+    {
+      name: 'Admin',
+      description: 'Full system access, user management, settings, bookings, payments, and reports',
+      isSystem: true,
+      canEditBookings: true,
+      canDeleteBookings: true,
+      canManagePayments: true,
+      canManageTax: true,
+      canManageSettingsAndUsers: true,
+    },
+    {
+      name: 'Accountant',
+      description: 'Financial records, GST, TDS, token & vendor payments, and reports',
+      isSystem: true,
+      canEditBookings: false,
+      canDeleteBookings: false,
+      canManagePayments: true,
+      canManageTax: true,
+      canManageSettingsAndUsers: false,
+    },
+    {
+      name: 'Operations',
+      description: 'Create and update bookings, view vendor details and MIS',
+      isSystem: true,
+      canEditBookings: true,
+      canDeleteBookings: false,
+      canManagePayments: false,
+      canManageTax: false,
+      canManageSettingsAndUsers: false,
+    },
+    {
+      name: 'Viewer',
+      description: 'Read-only access to dashboard, MIS, and reports',
+      isSystem: true,
+      canEditBookings: false,
+      canDeleteBookings: false,
+      canManagePayments: false,
+      canManageTax: false,
+      canManageSettingsAndUsers: false,
+    },
   ];
   for (const r of defaultRoles) {
-    await db.insert(roles).values(r).onConflictDoNothing({ target: roles.name });
+    await db
+      .insert(roles)
+      .values(r)
+      .onConflictDoUpdate({
+        target: roles.name,
+        set: {
+          isSystem: true,
+          canEditBookings: r.canEditBookings,
+          canDeleteBookings: r.canDeleteBookings,
+          canManagePayments: r.canManagePayments,
+          canManageTax: r.canManageTax,
+          canManageSettingsAndUsers: r.canManageSettingsAndUsers,
+        },
+      });
+  }
+
+  // 1b. Backfill internal usernames for any pre-existing user rows
+  const usersMissingUsername = await db.select().from(users).where(isNull(users.username));
+  for (const u of usersMissingUsername) {
+    const base = (u.email.split('@')[0] || `user${u.id}`)
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '');
+    const candidate = base.length >= 3 ? base : `user_${u.id}`;
+    const [collision] = await db.select({ id: users.id }).from(users).where(eq(users.username, candidate));
+    const finalUsername = collision ? `${candidate}_${u.id}` : candidate;
+    await db.update(users).set({ username: finalUsername }).where(eq(users.id, u.id));
   }
 
   // 2. Seed GST Rates idempotently

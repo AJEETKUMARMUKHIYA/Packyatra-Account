@@ -15,7 +15,7 @@ import {
   getNextSerialAndBookingNumber,
   logAudit,
 } from '../db/seedAndBootstrap.ts';
-import { requireRole, type AuthRequest } from '../middleware/auth.ts';
+import { requirePermission, type AuthRequest } from '../middleware/auth.ts';
 import {
   calculateBookingFinancials,
   round2,
@@ -479,8 +479,8 @@ bookingsRouter.get('/:id', async (req: AuthRequest, res) => {
   }
 });
 
-// POST /api/bookings - Create booking inside transaction (Admin, Operations)
-bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthRequest, res) => {
+// POST /api/bookings - Create booking inside transaction
+bookingsRouter.post('/', requirePermission('canEditBookings'), async (req: AuthRequest, res) => {
   try {
     const body = req.body || {};
     const customerName = String(body.customerName || '').trim();
@@ -620,8 +620,8 @@ bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthReq
   }
 });
 
-// PUT /api/bookings/:id - Update & recalculate booking inside transaction (Admin, Operations)
-bookingsRouter.put('/:id', requireRole('Admin', 'Operations'), async (req: AuthRequest, res) => {
+// PUT /api/bookings/:id - Update & recalculate booking inside transaction
+bookingsRouter.put('/:id', requirePermission('canEditBookings'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -754,8 +754,8 @@ bookingsRouter.put('/:id', requireRole('Admin', 'Operations'), async (req: AuthR
   }
 });
 
-// DELETE /api/bookings/:id - Soft delete (Admin only)
-bookingsRouter.delete('/:id', requireRole('Admin'), async (req: AuthRequest, res) => {
+// DELETE /api/bookings/:id - Soft delete
+bookingsRouter.delete('/:id', requirePermission('canDeleteBookings'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -802,7 +802,7 @@ bookingsRouter.delete('/:id', requireRole('Admin'), async (req: AuthRequest, res
 // POST /api/bookings/import - Validate & import Excel MIS rows with backend recalculation
 bookingsRouter.post(
   '/import',
-  requireRole('Admin', 'Operations', 'Accountant'),
+  requirePermission('canEditBookings', 'canManagePayments'),
   async (req: AuthRequest, res) => {
     try {
       const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];

@@ -9,7 +9,7 @@ import {
   vendors,
 } from '../db/schema.ts';
 import { logAudit } from '../db/seedAndBootstrap.ts';
-import { requireRole, type AuthRequest } from '../middleware/auth.ts';
+import { requirePermission, type AuthRequest } from '../middleware/auth.ts';
 import { round2 } from '../services/calculationService.ts';
 
 export const vendorsRouter = Router();
@@ -201,7 +201,7 @@ vendorsRouter.get('/:id', async (req: AuthRequest, res) => {
 // POST /api/vendors
 vendorsRouter.post(
   '/',
-  requireRole('Admin', 'Accountant', 'Operations'),
+  requirePermission('canEditBookings', 'canManagePayments'),
   async (req: AuthRequest, res) => {
     try {
       const body = req.body || {};
@@ -260,7 +260,7 @@ vendorsRouter.post(
 // PUT /api/vendors/:id
 vendorsRouter.put(
   '/:id',
-  requireRole('Admin', 'Accountant', 'Operations'),
+  requirePermission('canEditBookings', 'canManagePayments'),
   async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
@@ -328,8 +328,8 @@ vendorsRouter.put(
   },
 );
 
-// DELETE /api/vendors/:id (Admin only - deactivates if bookings exist)
-vendorsRouter.delete('/:id', requireRole('Admin'), async (req: AuthRequest, res) => {
+// DELETE /api/vendors/:id - Deactivates if bookings exist
+vendorsRouter.delete('/:id', requirePermission('canDeleteBookings'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {

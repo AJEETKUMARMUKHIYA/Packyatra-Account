@@ -8,7 +8,7 @@ import {
   vendorPayments,
 } from '../db/schema.ts';
 import { logAudit } from '../db/seedAndBootstrap.ts';
-import { requireRole, type AuthRequest } from '../middleware/auth.ts';
+import { requirePermission, type AuthRequest } from '../middleware/auth.ts';
 import { round2 } from '../services/calculationService.ts';
 import { normalizeIncomingDate } from '../utils/dateRange.ts';
 
@@ -74,8 +74,8 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
   }
 });
 
-// POST /api/token-payments (Admin, Accountant)
-paymentsRouter.post('/token-payments', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+// POST /api/token-payments
+paymentsRouter.post('/token-payments', requirePermission('canManagePayments'), async (req: AuthRequest, res) => {
   try {
     const body = req.body || {};
     const bookingId = Number(body.bookingId);
@@ -142,8 +142,8 @@ paymentsRouter.post('/token-payments', requireRole('Admin', 'Accountant'), async
   }
 });
 
-// PUT /api/token-payments/:id (Admin, Accountant)
-paymentsRouter.put('/token-payments/:id', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+// PUT /api/token-payments/:id
+paymentsRouter.put('/token-payments/:id', requirePermission('canManagePayments'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -292,8 +292,8 @@ paymentsRouter.get('/vendor-payments', async (_req: AuthRequest, res) => {
   }
 });
 
-// POST /api/vendor-payments (Admin, Accountant)
-paymentsRouter.post('/vendor-payments', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+// POST /api/vendor-payments
+paymentsRouter.post('/vendor-payments', requirePermission('canManagePayments'), async (req: AuthRequest, res) => {
   try {
     const body = req.body || {};
     const bookingId = Number(body.bookingId);
@@ -392,8 +392,8 @@ paymentsRouter.post('/vendor-payments', requireRole('Admin', 'Accountant'), asyn
   }
 });
 
-// PUT /api/vendor-payments/:id (Admin, Accountant)
-paymentsRouter.put('/vendor-payments/:id', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+// PUT /api/vendor-payments/:id
+paymentsRouter.put('/vendor-payments/:id', requirePermission('canManagePayments'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {

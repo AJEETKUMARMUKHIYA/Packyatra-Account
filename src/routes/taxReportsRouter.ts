@@ -11,7 +11,7 @@ import {
   vendors,
 } from '../db/schema.ts';
 import { logAudit } from '../db/seedAndBootstrap.ts';
-import { requireRole, type AuthRequest } from '../middleware/auth.ts';
+import { requirePermission, type AuthRequest } from '../middleware/auth.ts';
 import { round2 } from '../services/calculationService.ts';
 import { normalizeIncomingDate, resolveDateRange } from '../utils/dateRange.ts';
 
@@ -151,7 +151,7 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
   }
 });
 
-taxReportsRouter.put('/tds/:id', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+taxReportsRouter.put('/tds/:id', requirePermission('canManageTax'), async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -216,7 +216,7 @@ taxReportsRouter.get('/gst/remittances', async (_req: AuthRequest, res) => {
   }
 });
 
-taxReportsRouter.post('/gst/remittances', requireRole('Admin', 'Accountant'), async (req: AuthRequest, res) => {
+taxReportsRouter.post('/gst/remittances', requirePermission('canManageTax'), async (req: AuthRequest, res) => {
   try {
     const body = req.body || {};
     const periodMonth = String(body.periodMonth || '').trim();
