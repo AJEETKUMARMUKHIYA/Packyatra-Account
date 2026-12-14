@@ -42,6 +42,12 @@ interface PayableSummary {
   vendorId: number;
   vendorName: string;
   totalAmount: number;
+  localShifting85: number;
+  localTds1: number;
+  localNetPayable: number;
+  lineShifting80: number;
+  lineTds1: number;
+  lineNetPayable: number;
   grossVendorShare: number;
   tdsAmount: number;
   netPayable: number;
@@ -202,6 +208,8 @@ export const VendorPaymentsPage: React.FC = () => {
                   <TableCell>Type</TableCell>
                   <TableCell align="right">Gross Share</TableCell>
                   <TableCell align="right">TDS (1%)</TableCell>
+                  <TableCell align="right">Local (85% - 1% TDS)</TableCell>
+                  <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                   <TableCell align="right">Net Payable</TableCell>
                   <TableCell align="right">Paid</TableCell>
                   <TableCell align="right">Outstanding</TableCell>
@@ -213,7 +221,7 @@ export const VendorPaymentsPage: React.FC = () => {
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={11}><Skeleton height={22} /></TableCell>
+                      <TableCell colSpan={13}><Skeleton height={22} /></TableCell>
                     </TableRow>
                   ))
                 ) : (
@@ -225,6 +233,12 @@ export const VendorPaymentsPage: React.FC = () => {
                       <TableCell>{r.shiftingType}</TableCell>
                       <TableCell align="right" className="font-mono-num">{formatINR(r.grossVendorShare)}</TableCell>
                       <TableCell align="right" className="font-mono-num">{formatINR(r.tdsAmount)}</TableCell>
+                      <TableCell align="right" className="font-mono-num">
+                        {r.shiftingType === 'Local' ? formatINR(r.localNetPayable) : '—'}
+                      </TableCell>
+                      <TableCell align="right" className="font-mono-num">
+                        {r.shiftingType === 'Line' ? formatINR(r.lineNetPayable) : '—'}
+                      </TableCell>
                       <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>{formatINR(r.netPayable)}</TableCell>
                       <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A' }}>{formatINR(r.amountPaid)}</TableCell>
                       <TableCell align="right" className="font-mono-num" sx={{ color: r.outstanding > 0 ? '#D97706' : '#64748B', fontWeight: 600 }}>

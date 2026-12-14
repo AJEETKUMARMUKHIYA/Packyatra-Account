@@ -9,7 +9,6 @@ public interface ICalculationService
 
 public class CalculationSettingsConfig
 {
-    public decimal TokenPercentage { get; init; } = 10m;
     public decimal LocalVendorSharePct { get; init; } = 85m;
     public decimal LocalTdsPct { get; init; } = 1m;
     public decimal LocalPackyatraPct { get; init; } = 15m;
@@ -36,15 +35,15 @@ public class CalculationService : ICalculationService
         var baseAmt = Round2(request.TotalAmount);
         var gstAmt = Round2(baseAmt * request.GSTPercentage / 100m);
         var totalWithGst = Round2(baseAmt + gstAmt);
-        var tokenAmt = Round2(baseAmt * cfg.TokenPercentage / 100m);
 
-        decimal local85 = 0m, localTds = 0m, line80 = 0m, lineTds = 0m, py15 = 0m, py20 = 0m;
+        decimal local85 = 0m, localTds = 0m, localNet = 0m, line80 = 0m, lineTds = 0m, lineNet = 0m, py15 = 0m, py20 = 0m;
         decimal grossShare, tdsPct, tdsAmt, pyRev;
 
         if (request.ShiftingType == "Local")
         {
             local85 = Round2(baseAmt * cfg.LocalVendorSharePct / 100m);
             localTds = Round2(local85 * cfg.LocalTdsPct / 100m);
+            localNet = Round2(local85 - localTds);
             py15 = Round2(baseAmt * cfg.LocalPackyatraPct / 100m);
             grossShare = local85;
             tdsPct = cfg.LocalTdsPct;
@@ -55,6 +54,7 @@ public class CalculationService : ICalculationService
         {
             line80 = Round2(baseAmt * cfg.LineVendorSharePct / 100m);
             lineTds = Round2(line80 * cfg.LineTdsPct / 100m);
+            lineNet = Round2(line80 - lineTds);
             py20 = Round2(baseAmt * cfg.LinePackyatraPct / 100m);
             grossShare = line80;
             tdsPct = cfg.LineTdsPct;
@@ -69,8 +69,8 @@ public class CalculationService : ICalculationService
 
         return new CalculationResultDto(
             baseAmt, request.GSTPercentage, gstAmt, totalWithGst,
-            cfg.TokenPercentage, tokenAmt, request.ShiftingType,
-            local85, localTds, line80, lineTds, py15, py20,
+            request.ShiftingType,
+            local85, localTds, localNet, line80, lineTds, lineNet, py15, py20,
             grossShare, tdsPct, tdsAmt, netPayable, pyRev, fy
         );
     }

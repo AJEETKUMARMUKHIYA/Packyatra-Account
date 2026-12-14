@@ -14,9 +14,8 @@
 ## Business Calculation Rules (Backend-Enforced)
 
 - **GST**: `GST Amount = Total Amount × GST% / 100`, `Total + GST = Total Amount + GST Amount` (`0%`, `10%`, `18%`).
-- **Expected Token**: `10%` of base `Total Amount` (tracked separately from actual receipts).
-- **Local Shifting**: Vendor Share `85%` of base, TDS `1%` of Vendor Share, PackYatra Revenue `15%` of base, Net Payable = `Gross Share − TDS`.
-- **Line Shifting**: Vendor Share `80%` of base, TDS `1%` of Vendor Share, PackYatra Revenue `20%` of base, Net Payable = `Gross Share − TDS`.
+- **Local Shifting**: Vendor Share `85%` of base, TDS `1%` of Vendor Share, `Local Shifting (85%) - 1% TDS of 85%` = `85% - 1% TDS`, PackYatra Revenue `15%` of base.
+- **Line Shifting**: Vendor Share `80%` of base, TDS `1%` of Vendor Share, `Line Shifting (80%) - 1% TDS of 80%` = `80% - 1% TDS`, PackYatra Revenue `20%` of base.
 
 ## Running & Testing
 

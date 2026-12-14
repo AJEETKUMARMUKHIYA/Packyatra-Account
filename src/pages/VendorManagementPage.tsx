@@ -53,6 +53,8 @@ interface VendorItem {
   bookingCount: number;
   grossVendorShare: number;
   totalTds: number;
+  localNetPayable: number;
+  lineNetPayable: number;
   netPayable: number;
   totalPaid: number;
   outstandingPayable: number;
@@ -69,6 +71,12 @@ interface VendorDetailResponse {
     shiftingTo: string;
     shiftingType: string;
     totalAmount: number;
+    localShifting85: number;
+    localTds1: number;
+    localNetPayable: number;
+    lineShifting80: number;
+    lineTds1: number;
+    lineNetPayable: number;
     grossVendorShare: number;
     tdsAmount: number;
     netVendorPayable: number;
@@ -255,6 +263,8 @@ export const VendorManagementPage: React.FC = () => {
                 <TableCell align="right">Bookings</TableCell>
                 <TableCell align="right">Gross Share</TableCell>
                 <TableCell align="right">TDS (1%)</TableCell>
+                <TableCell align="right">Local (85% - 1% TDS)</TableCell>
+                <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                 <TableCell align="right">Net Payable</TableCell>
                 <TableCell align="right">Paid</TableCell>
                 <TableCell align="right">Outstanding</TableCell>
@@ -266,12 +276,12 @@ export const VendorManagementPage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={12}><Skeleton height={22} /></TableCell>
+                    <TableCell colSpan={14}><Skeleton height={22} /></TableCell>
                   </TableRow>
                 ))
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} align="center" sx={{ py: 5 }}>
+                  <TableCell colSpan={14} align="center" sx={{ py: 5 }}>
                     <Typography variant="body2" color="text.secondary">
                       No vendors found.
                     </Typography>
@@ -291,6 +301,8 @@ export const VendorManagementPage: React.FC = () => {
                     <TableCell align="right" className="font-mono-num">{v.bookingCount}</TableCell>
                     <TableCell align="right" className="font-mono-num">{formatINR(v.grossVendorShare)}</TableCell>
                     <TableCell align="right" className="font-mono-num">{formatINR(v.totalTds)}</TableCell>
+                    <TableCell align="right" className="font-mono-num">{formatINR(v.localNetPayable)}</TableCell>
+                    <TableCell align="right" className="font-mono-num">{formatINR(v.lineNetPayable)}</TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>{formatINR(v.netPayable)}</TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A' }}>{formatINR(v.totalPaid)}</TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ color: v.outstandingPayable > 0 ? '#D97706' : '#64748B', fontWeight: 600 }}>
@@ -424,6 +436,8 @@ export const VendorManagementPage: React.FC = () => {
                       <TableCell>Type</TableCell>
                       <TableCell align="right">Gross Share</TableCell>
                       <TableCell align="right">TDS</TableCell>
+                      <TableCell align="right">Local (85% - 1% TDS)</TableCell>
+                      <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                       <TableCell align="right">Net Payable</TableCell>
                     </TableRow>
                   </TableHead>
@@ -436,6 +450,12 @@ export const VendorManagementPage: React.FC = () => {
                         <TableCell>{b.shiftingType}</TableCell>
                         <TableCell align="right" className="font-mono-num">{formatINR(b.grossVendorShare)}</TableCell>
                         <TableCell align="right" className="font-mono-num">{formatINR(b.tdsAmount)}</TableCell>
+                        <TableCell align="right" className="font-mono-num">
+                          {b.shiftingType === 'Local' ? formatINR(b.localNetPayable) : '—'}
+                        </TableCell>
+                        <TableCell align="right" className="font-mono-num">
+                          {b.shiftingType === 'Line' ? formatINR(b.lineNetPayable) : '—'}
+                        </TableCell>
                         <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>{formatINR(b.netVendorPayable)}</TableCell>
                       </TableRow>
                     ))}

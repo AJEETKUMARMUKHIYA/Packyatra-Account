@@ -136,11 +136,23 @@ export const ReportsPage: React.FC = () => {
     return String(val);
   };
 
-  const humanHeader = (key: string) =>
-    key
+  const humanHeader = (key: string) => {
+    const exactMap: Record<string, string> = {
+      localShifting85: 'Local Shifting (85%)',
+      localTds1: 'Local 1% TDS of 85%',
+      localNetPayable: 'Local Shifting (85%) - 1% TDS of 85%',
+      lineShifting80: 'Line Shifting (80%)',
+      lineTds1: 'Line 1% TDS of 80%',
+      lineNetPayable: 'Line Shifting (80%) - 1% TDS of 80%',
+      packyatraRevenue15: 'Packyatra Revenue (15%)',
+      packyatraRevenue20: 'Packyatra Revenue (20%)',
+    };
+    if (exactMap[key]) return exactMap[key];
+    return key
       .replace(/([A-Z])/g, ' $1')
       .replace(/^./, (s) => s.toUpperCase())
       .trim();
+  };
 
   const handleExcel = () => {
     if (rows.length === 0) {

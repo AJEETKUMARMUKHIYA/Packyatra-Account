@@ -17,12 +17,13 @@ test('Local shifting benchmark: ₹10,000 base with 18% GST', () => {
   assert.equal(res.baseAmount, 10000);
   assert.equal(res.gstAmount, 1800);
   assert.equal(res.totalWithGst, 11800);
-  assert.equal(res.expectedTokenAmount, 1000);
   assert.equal(res.localShifting85, 8500);
   assert.equal(res.localTds1, 85);
+  assert.equal(res.localNetPayable, 8415);
   assert.equal(res.packyatraRevenue15, 1500);
   assert.equal(res.lineShifting80, 0);
   assert.equal(res.lineTds1, 0);
+  assert.equal(res.lineNetPayable, 0);
   assert.equal(res.packyatraRevenue20, 0);
   assert.equal(res.grossVendorShare, 8500);
   assert.equal(res.tdsAmount, 85);
@@ -42,12 +43,13 @@ test('Line shifting benchmark: ₹10,000 base with 18% GST', () => {
   assert.equal(res.baseAmount, 10000);
   assert.equal(res.gstAmount, 1800);
   assert.equal(res.totalWithGst, 11800);
-  assert.equal(res.expectedTokenAmount, 1000);
   assert.equal(res.localShifting85, 0);
   assert.equal(res.localTds1, 0);
+  assert.equal(res.localNetPayable, 0);
   assert.equal(res.packyatraRevenue15, 0);
   assert.equal(res.lineShifting80, 8000);
   assert.equal(res.lineTds1, 80);
+  assert.equal(res.lineNetPayable, 7920);
   assert.equal(res.packyatraRevenue20, 2000);
   assert.equal(res.grossVendorShare, 8000);
   assert.equal(res.tdsAmount, 80);
@@ -64,9 +66,10 @@ test('Supports 0% and 10% GST with decimal rounding', () => {
   });
   assert.equal(res0.gstAmount, 0);
   assert.equal(res0.totalWithGst, 12345.67);
-  assert.equal(res0.expectedTokenAmount, 1234.57);
   assert.equal(res0.localShifting85, 10493.82);
   assert.equal(res0.localTds1, 104.94);
+  assert.equal(res0.localNetPayable, 10388.88);
+  assert.equal(res0.lineNetPayable, 0);
   assert.equal(res0.netVendorPayable, 10388.88);
   assert.equal(res0.packyatraRevenue15, 1851.85);
 
@@ -79,6 +82,8 @@ test('Supports 0% and 10% GST with decimal rounding', () => {
   assert.equal(res10.totalWithGst, 27500);
   assert.equal(res10.grossVendorShare, 20000);
   assert.equal(res10.tdsAmount, 200);
+  assert.equal(res10.lineNetPayable, 19800);
+  assert.equal(res10.localNetPayable, 0);
   assert.equal(res10.netVendorPayable, 19800);
   assert.equal(res10.packyatraRevenue, 5000);
 });
@@ -112,7 +117,6 @@ test('Rejects negative amounts, zero amounts, and disallowed GST rates', () => {
 test('Respects custom configurable percentages from Application Settings', () => {
   const custom = {
     ...DEFAULT_CALCULATION_SETTINGS,
-    tokenPercentage: 15,
     localVendorSharePct: 82,
     localTdsPct: 2,
     localPackyatraPct: 18,
@@ -121,9 +125,9 @@ test('Respects custom configurable percentages from Application Settings', () =>
     { totalAmount: 10000, gstPercentage: 18, shiftingType: 'Local' },
     custom,
   );
-  assert.equal(res.expectedTokenAmount, 1500);
   assert.equal(res.localShifting85, 8200);
   assert.equal(res.localTds1, 164);
+  assert.equal(res.localNetPayable, 8036);
   assert.equal(res.netVendorPayable, 8036);
   assert.equal(res.packyatraRevenue15, 1800);
 });

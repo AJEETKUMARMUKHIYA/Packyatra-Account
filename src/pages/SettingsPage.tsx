@@ -23,7 +23,6 @@ export const SettingsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const [companyName, setCompanyName] = useState('Packyatra Relocation Private Limited');
-  const [tokenPercentage, setTokenPercentage] = useState('10');
   const [localVendorSharePct, setLocalVendorSharePct] = useState('85');
   const [localTdsPct, setLocalTdsPct] = useState('1');
   const [localPackyatraPct, setLocalPackyatraPct] = useState('15');
@@ -41,7 +40,6 @@ export const SettingsPage: React.FC = () => {
         const companyRow = rows.find((r: any) => r.settingKey === 'COMPANY_NAME');
         if (companyRow) setCompanyName(companyRow.settingValue);
         if (s) {
-          setTokenPercentage(String(s.tokenPercentage));
           setLocalVendorSharePct(String(s.localVendorSharePct));
           setLocalTdsPct(String(s.localTdsPct));
           setLocalPackyatraPct(String(s.localPackyatraPct));
@@ -65,7 +63,6 @@ export const SettingsPage: React.FC = () => {
     try {
       await api.put('/calculations/settings', {
         companyName,
-        tokenPercentage: Number(tokenPercentage),
         localVendorSharePct: Number(localVendorSharePct),
         localTdsPct: Number(localTdsPct),
         localPackyatraPct: Number(localPackyatraPct),
@@ -100,10 +97,7 @@ export const SettingsPage: React.FC = () => {
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField label="Company Legal Name" fullWidth size="small" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
               </Grid>
-              <Grid size={{ xs: 12, sm: 3 }}>
-                <TextField label="Expected Token %" type="number" fullWidth size="small" value={tokenPercentage} onChange={(e) => setTokenPercentage(e.target.value)} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 3 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField label="Allowed GST Slabs" fullWidth size="small" value={gstRates} onChange={(e) => setGstRates(e.target.value)} helperText="Comma-separated (e.g. 0,10,18)" />
               </Grid>
 

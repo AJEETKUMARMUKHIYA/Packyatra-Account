@@ -44,11 +44,8 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
     }
 
     const bookingSummaries = activeBookings.map((b) => {
-      const expected = Number(b.expectedTokenAmount);
       const received = paidByBooking.get(b.id) || 0;
-      const outstanding = Math.max(0, round2(expected - received));
-      const status =
-        received <= 0 ? 'Pending' : received >= expected ? 'Paid' : 'Partially Paid';
+      const status = received > 0 ? 'Paid' : 'Pending';
 
       return {
         bookingId: b.id,
@@ -56,18 +53,14 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
         bookingNumber: b.bookingNumber,
         customerName: b.customerName,
         shiftingDate: b.shiftingDate,
-        tokenDate: b.tokenDate || '',
         totalAmount: Number(b.totalAmount),
-        expectedTokenAmount: expected,
         actualTokenReceived: received,
-        outstandingTokenAmount: outstanding,
         paymentStatus: status,
       };
     });
 
     const ledger = allPayments.map((r) => ({
       ...r.payment,
-      expectedTokenAmount: Number(r.payment.expectedTokenAmount),
       actualAmountReceived: Number(r.payment.actualAmountReceived),
       bookingNumber: r.bookingNumber,
       customerName: r.customerName,
@@ -123,8 +116,6 @@ paymentsRouter.post('/token-payments', requireRole('Admin', 'Accountant'), async
       .insert(tokenPayments)
       .values({
         bookingId,
-        tokenDate: booking.tokenDate,
-        expectedTokenAmount: booking.expectedTokenAmount,
         actualAmountReceived: round2(actualAmountReceived).toFixed(2),
         paymentDate,
         paymentMode,
@@ -266,6 +257,12 @@ paymentsRouter.get('/vendor-payments', async (_req: AuthRequest, res) => {
         vendorId: b.vendorId,
         vendorName: b.vendorName,
         totalAmount: Number(b.totalAmount),
+        localShifting85: Number(fin?.localShifting85 || 0),
+        localTds1: Number(fin?.localTds1 || 0),
+        localNetPayable: Number(fin?.localNetPayable || 0),
+        lineShifting80: Number(fin?.lineShifting80 || 0),
+        lineTds1: Number(fin?.lineTds1 || 0),
+        lineNetPayable: Number(fin?.lineNetPayable || 0),
         grossVendorShare,
         tdsAmount,
         netPayable,

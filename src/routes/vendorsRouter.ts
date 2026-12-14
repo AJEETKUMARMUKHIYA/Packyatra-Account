@@ -36,6 +36,8 @@ vendorsRouter.get('/', async (_req: AuthRequest, res) => {
         totalBaseAmount: number;
         grossVendorShare: number;
         totalTds: number;
+        localNetPayable: number;
+        lineNetPayable: number;
         netPayable: number;
         totalPaid: number;
       }
@@ -47,6 +49,8 @@ vendorsRouter.get('/', async (_req: AuthRequest, res) => {
         totalBaseAmount: 0,
         grossVendorShare: 0,
         totalTds: 0,
+        localNetPayable: 0,
+        lineNetPayable: 0,
         netPayable: 0,
         totalPaid: 0,
       };
@@ -54,6 +58,8 @@ vendorsRouter.get('/', async (_req: AuthRequest, res) => {
       s.totalBaseAmount = round2(s.totalBaseAmount + Number(b.totalAmount));
       s.grossVendorShare = round2(s.grossVendorShare + Number(fin?.grossVendorShare || 0));
       s.totalTds = round2(s.totalTds + Number(fin?.tdsAmount || 0));
+      s.localNetPayable = round2(s.localNetPayable + Number(fin?.localNetPayable || 0));
+      s.lineNetPayable = round2(s.lineNetPayable + Number(fin?.lineNetPayable || 0));
       s.netPayable = round2(s.netPayable + Number(fin?.netVendorPayable || 0));
       statsMap.set(b.vendorId, s);
     }
@@ -71,6 +77,8 @@ vendorsRouter.get('/', async (_req: AuthRequest, res) => {
         totalBaseAmount: 0,
         grossVendorShare: 0,
         totalTds: 0,
+        localNetPayable: 0,
+        lineNetPayable: 0,
         netPayable: 0,
         totalPaid: 0,
       };
@@ -80,6 +88,8 @@ vendorsRouter.get('/', async (_req: AuthRequest, res) => {
         totalBaseAmount: s.totalBaseAmount,
         grossVendorShare: s.grossVendorShare,
         totalTds: s.totalTds,
+        localNetPayable: s.localNetPayable,
+        lineNetPayable: s.lineNetPayable,
         netPayable: s.netPayable,
         totalPaid: s.totalPaid,
         outstandingPayable: Math.max(0, round2(s.netPayable - s.totalPaid)),
@@ -153,6 +163,12 @@ vendorsRouter.get('/:id', async (req: AuthRequest, res) => {
         shiftingTo: b.shiftingTo,
         shiftingType: b.shiftingType,
         totalAmount: Number(b.totalAmount),
+        localShifting85: Number(fin?.localShifting85 || 0),
+        localTds1: Number(fin?.localTds1 || 0),
+        localNetPayable: Number(fin?.localNetPayable || 0),
+        lineShifting80: Number(fin?.lineShifting80 || 0),
+        lineTds1: Number(fin?.lineTds1 || 0),
+        lineNetPayable: Number(fin?.lineNetPayable || 0),
         grossVendorShare: Number(fin?.grossVendorShare || 0),
         tdsAmount: Number(fin?.tdsAmount || 0),
         netVendorPayable: Number(fin?.netVendorPayable || 0),

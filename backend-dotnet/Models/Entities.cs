@@ -86,8 +86,6 @@ public class Booking : AuditableEntity
     [Column(TypeName = "decimal(18,2)")] public decimal TotalAmount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal GSTAmount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal TotalWithGST { get; set; }
-    public DateOnly? TokenDate { get; set; }
-    [Column(TypeName = "decimal(18,2)")] public decimal ExpectedTokenAmount { get; set; }
     public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }
     [MaxLength(500)] public string Remarks { get; set; } = string.Empty;
@@ -102,8 +100,10 @@ public class BookingFinancial : AuditableEntity
     public Booking? Booking { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal LocalShifting85 { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal LocalTDS1 { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal LocalNetPayable { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal LineShifting80 { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal LineTDS1 { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal LineNetPayable { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal PackyatraRevenue15 { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal PackyatraRevenue20 { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal GrossVendorShare { get; set; }
@@ -117,8 +117,6 @@ public class TokenPayment : AuditableEntity
     [Key] public int TokenPaymentId { get; set; }
     public int BookingId { get; set; }
     public Booking? Booking { get; set; }
-    public DateOnly? TokenDate { get; set; }
-    [Column(TypeName = "decimal(18,2)")] public decimal ExpectedTokenAmount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal ActualAmountReceived { get; set; }
     public DateOnly PaymentDate { get; set; }
     [MaxLength(30)] public string PaymentMode { get; set; } = "UPI";

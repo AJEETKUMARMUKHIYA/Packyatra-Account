@@ -37,12 +37,9 @@ interface TokenBookingSummary {
   bookingNumber: string;
   customerName: string;
   shiftingDate: string;
-  tokenDate: string;
   totalAmount: number;
-  expectedTokenAmount: number;
   actualTokenReceived: number;
-  outstandingTokenAmount: number;
-  paymentStatus: 'Pending' | 'Partially Paid' | 'Paid';
+  paymentStatus: 'Pending' | 'Paid';
 }
 
 interface TokenLedgerRow {
@@ -50,8 +47,6 @@ interface TokenLedgerRow {
   bookingId: number;
   bookingNumber: string;
   customerName: string;
-  tokenDate: string | null;
-  expectedTokenAmount: number;
   actualAmountReceived: number;
   paymentDate: string;
   paymentMode: string;
@@ -97,7 +92,7 @@ export const TokenPaymentsPage: React.FC = () => {
 
   const openReceiveModal = (row: TokenBookingSummary) => {
     setSelectedBooking(row);
-    setAmount(row.outstandingTokenAmount > 0 ? String(row.outstandingTokenAmount) : '');
+    setAmount('');
     setPaymentDate(todayIsoDate());
     setPaymentMode('UPI');
     setTxnRef('');
@@ -130,24 +125,13 @@ export const TokenPaymentsPage: React.FC = () => {
     }
   };
 
-  const totalExpected = summaries.reduce((s, r) => s + r.expectedTokenAmount, 0);
   const totalReceived = summaries.reduce((s, r) => s + r.actualTokenReceived, 0);
-  const totalOutstanding = summaries.reduce((s, r) => s + r.outstandingTokenAmount, 0);
+  const collectedBookingsCount = summaries.filter((r) => r.actualTokenReceived > 0).length;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Paper sx={{ p: 2.25 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              Expected Token Total (10%)
-            </Typography>
-            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5 }}>
-              {formatINR(totalExpected)}
-            </Typography>
-          </Paper>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
               Actual Token Collected
@@ -157,17 +141,13 @@ export const TokenPaymentsPage: React.FC = () => {
             </Typography>
           </Paper>
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              Pending Token Collection
+              Bookings with Token Receipts
             </Typography>
-            <Typography
-              variant="h6"
-              className="font-mono-num"
-              sx={{ fontWeight: 700, color: totalOutstanding > 0 ? '#D97706' : '#16A34A', mt: 0.5 }}
-            >
-              {formatINR(totalOutstanding)}
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5 }}>
+              {collectedBookingsCount} / {summaries.length}
             </Typography>
           </Paper>
         </Grid>
@@ -186,11 +166,9 @@ export const TokenPaymentsPage: React.FC = () => {
                 <TableRow>
                   <TableCell>Booking Ref</TableCell>
                   <TableCell>Customer</TableCell>
-                  <TableCell>Token Date</TableCell>
+                  <TableCell>Shifting Date</TableCell>
                   <TableCell align="right">Base Amount</TableCell>
-                  <TableCell align="right">Expected Token (10%)</TableCell>
                   <TableCell align="right">Actual Received</TableCell>
-                  <TableCell align="right">Outstanding</TableCell>
                   <TableCell>Status</TableCell>
                   {canManagePayments && <TableCell align="right">Action</TableCell>}
                 </TableRow>
@@ -199,7 +177,7 @@ export const TokenPaymentsPage: React.FC = () => {
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={9}><Skeleton height={22} /></TableCell>
+                      <TableCell colSpan={7}><Skeleton height={22} /></TableCell>
                     </TableRow>
                   ))
                 ) : (
@@ -207,24 +185,15 @@ export const TokenPaymentsPage: React.FC = () => {
                     <TableRow key={r.bookingId} hover>
                       <TableCell className="font-mono-num" sx={{ fontWeight: 600 }}>{r.bookingNumber}</TableCell>
                       <TableCell>{r.customerName}</TableCell>
-                      <TableCell className="font-mono-num">{formatDateDDMMYYYY(r.tokenDate)}</TableCell>
+                      <TableCell className="font-mono-num">{formatDateDDMMYYYY(r.shiftingDate)}</TableCell>
                       <TableCell align="right" className="font-mono-num">{formatINR(r.totalAmount)}</TableCell>
-                      <TableCell align="right" className="font-mono-num">{formatINR(r.expectedTokenAmount)}</TableCell>
                       <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A', fontWeight: 600 }}>
                         {formatINR(r.actualTokenReceived)}
-                      </TableCell>
-                      <TableCell align="right" className="font-mono-num" sx={{ color: r.outstandingTokenAmount > 0 ? '#D97706' : '#64748B' }}>
-                        {formatINR(r.outstandingTokenAmount)}
                       </TableCell>
                       <TableCell
                         sx={{
                           fontWeight: 600,
-                          color:
-                            r.paymentStatus === 'Paid'
-                              ? '#16A34A'
-                              : r.paymentStatus === 'Partially Paid'
-                                ? '#D97706'
-                                : '#DC2626',
+                          color: r.paymentStatus === 'Paid' ? '#16A34A' : '#DC2626',
                         }}
                       >
                         {r.paymentStatus}
@@ -301,7 +270,7 @@ export const TokenPaymentsPage: React.FC = () => {
             {selectedBooking && (
               <Box sx={{ mb: 2, p: 1.5, bgcolor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 1 }}>
                 <Typography variant="caption" color="text.secondary">
-                  Expected (10%): {formatINR(selectedBooking.expectedTokenAmount)} · Already Received: {formatINR(selectedBooking.actualTokenReceived)} · Outstanding: {formatINR(selectedBooking.outstandingTokenAmount)}
+                  Base Amount: {formatINR(selectedBooking.totalAmount)} · Already Received: {formatINR(selectedBooking.actualTokenReceived)}
                 </Typography>
               </Box>
             )}

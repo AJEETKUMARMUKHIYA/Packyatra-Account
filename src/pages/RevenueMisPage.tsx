@@ -289,13 +289,13 @@ export const RevenueMisPage: React.FC = () => {
                 </TableCell>
                 <TableCell align="right">GST Amount</TableCell>
                 <TableCell align="right">Total + GST</TableCell>
-                <TableCell>Token Date</TableCell>
-                <TableCell align="right">Token Amount (10%)</TableCell>
                 <TableCell>Vendor Name</TableCell>
                 <TableCell align="right">Local Shifting (85%)</TableCell>
                 <TableCell align="right">Local 1% TDS of 85%</TableCell>
+                <TableCell align="right">Local Shifting (85%) - 1% TDS of 85%</TableCell>
                 <TableCell align="right">Line Shifting (80%)</TableCell>
                 <TableCell align="right">Line 1% TDS of 80%</TableCell>
+                <TableCell align="right">Line Shifting (80%) - 1% TDS of 80%</TableCell>
                 <TableCell align="right">Packyatra Revenue (15%)</TableCell>
                 <TableCell align="right">Packyatra Revenue (20%)</TableCell>
                 <TableCell>Remarks</TableCell>
@@ -350,12 +350,6 @@ export const RevenueMisPage: React.FC = () => {
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>
                       {formatINR(r.totalWithGst)}
                     </TableCell>
-                    <TableCell className="font-mono-num" sx={{ whiteSpace: 'nowrap' }}>
-                      {formatDateDDMMYYYY(r.tokenDate)}
-                    </TableCell>
-                    <TableCell align="right" className="font-mono-num">
-                      {formatINR(r.expectedTokenAmount)}
-                    </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.vendorName}</TableCell>
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Local' ? formatINR(r.localShifting85) : '—'}
@@ -363,11 +357,17 @@ export const RevenueMisPage: React.FC = () => {
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Local' ? formatINR(r.localTds1) : '—'}
                     </TableCell>
+                    <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>
+                      {r.shiftingType === 'Local' ? formatINR(r.localNetPayable) : '—'}
+                    </TableCell>
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Line' ? formatINR(r.lineShifting80) : '—'}
                     </TableCell>
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Line' ? formatINR(r.lineTds1) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>
+                      {r.shiftingType === 'Line' ? formatINR(r.lineNetPayable) : '—'}
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A', fontWeight: 600 }}>
                       {r.shiftingType === 'Local' ? formatINR(r.packyatraRevenue15) : '—'}

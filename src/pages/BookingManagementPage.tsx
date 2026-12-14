@@ -48,7 +48,6 @@ interface BookingFormValues {
   gstPercentage: number;
   shiftingType: 'Local' | 'Line';
   totalAmount: string;
-  tokenDate: string;
   vendorId: string;
   remarks: string;
 }
@@ -58,9 +57,13 @@ interface PreviewResult {
   gstPercentage: number;
   gstAmount: number;
   totalWithGst: number;
-  tokenPercentage: number;
-  expectedTokenAmount: number;
   shiftingType: 'Local' | 'Line';
+  localShifting85: number;
+  localTds1: number;
+  localNetPayable: number;
+  lineShifting80: number;
+  lineTds1: number;
+  lineNetPayable: number;
   grossVendorShare: number;
   tdsPercentage: number;
   tdsAmount: number;
@@ -106,10 +109,9 @@ export const BookingManagementPage: React.FC = () => {
       shiftingDate: todayIsoDate(),
       shiftingFrom: '',
       shiftingTo: '',
-      gstPercentage: 18,
+      gstPercentage: 0,
       shiftingType: 'Local',
       totalAmount: '',
-      tokenDate: todayIsoDate(),
       vendorId: '',
       remarks: '',
     },
@@ -188,10 +190,9 @@ export const BookingManagementPage: React.FC = () => {
       shiftingDate: todayIsoDate(),
       shiftingFrom: '',
       shiftingTo: '',
-      gstPercentage: allowedGstRates.includes(18) ? 18 : allowedGstRates[0],
+      gstPercentage: allowedGstRates.includes(0) ? 0 : allowedGstRates[0],
       shiftingType: 'Local',
       totalAmount: '',
-      tokenDate: todayIsoDate(),
       vendorId: vendors[0] ? String(vendors[0].id) : '',
       remarks: '',
     });
@@ -209,7 +210,6 @@ export const BookingManagementPage: React.FC = () => {
       gstPercentage: row.gstPercentage,
       shiftingType: row.shiftingType,
       totalAmount: String(row.totalAmount),
-      tokenDate: row.tokenDate || '',
       vendorId: String(row.vendorId),
       remarks: row.remarks || '',
     });
@@ -228,7 +228,6 @@ export const BookingManagementPage: React.FC = () => {
         gstPercentage: Number(values.gstPercentage),
         shiftingType: values.shiftingType,
         totalAmount: Number(values.totalAmount),
-        tokenDate: values.tokenDate || null,
         vendorId: Number(values.vendorId),
         remarks: values.remarks,
       };
@@ -304,6 +303,8 @@ export const BookingManagementPage: React.FC = () => {
                 <TableCell align="right">Base Amount</TableCell>
                 <TableCell align="right">GST</TableCell>
                 <TableCell align="right">Total + GST</TableCell>
+                <TableCell align="right">Local (85% - 1% TDS)</TableCell>
+                <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                 <TableCell align="right">PackYatra Rev</TableCell>
                 <TableCell align="center">Actions</TableCell>
               </TableRow>
@@ -312,7 +313,7 @@ export const BookingManagementPage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 12 }).map((__, j) => (
+                    {Array.from({ length: 14 }).map((__, j) => (
                       <TableCell key={j}>
                         <Skeleton height={20} />
                       </TableCell>
@@ -321,7 +322,7 @@ export const BookingManagementPage: React.FC = () => {
                 ))
               ) : rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} align="center" sx={{ py: 5 }}>
+                  <TableCell colSpan={14} align="center" sx={{ py: 5 }}>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                       No bookings found.
                     </Typography>
@@ -358,6 +359,12 @@ export const BookingManagementPage: React.FC = () => {
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>
                       {formatINR(r.totalWithGst)}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.shiftingType === 'Local' ? formatINR(r.localNetPayable) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.shiftingType === 'Line' ? formatINR(r.lineNetPayable) : '—'}
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A', fontWeight: 600 }}>
                       {formatINR(r.packyatraRevenue)}
@@ -434,7 +441,7 @@ export const BookingManagementPage: React.FC = () => {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 3 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <Controller
                   name="shiftingDate"
                   control={control}
@@ -449,23 +456,6 @@ export const BookingManagementPage: React.FC = () => {
                       slotProps={{ inputLabel: { shrink: true } }}
                       error={Boolean(fieldState.error)}
                       helperText={fieldState.error?.message}
-                    />
-                  )}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 3 }}>
-                <Controller
-                  name="tokenDate"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      label="Token Date (Manual)"
-                      type="date"
-                      fullWidth
-                      size="small"
-                      slotProps={{ inputLabel: { shrink: true } }}
                     />
                   )}
                 />
@@ -604,13 +594,13 @@ export const BookingManagementPage: React.FC = () => {
               {previewError && <Alert severity="warning">{previewError}</Alert>}
               {preview ? (
                 <Grid container spacing={1.5}>
-                  <Grid size={{ xs: 6, sm: 3 }}>
+                  <Grid size={{ xs: 12, sm: 4 }}>
                     <Typography variant="caption" color="text.secondary">Base Amount</Typography>
                     <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 600 }}>
                       {formatINR(preview.baseAmount)}
                     </Typography>
                   </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
+                  <Grid size={{ xs: 6, sm: 4 }}>
                     <Typography variant="caption" color="text.secondary">
                       GST Amount ({preview.gstPercentage}%)
                     </Typography>
@@ -618,18 +608,10 @@ export const BookingManagementPage: React.FC = () => {
                       {formatINR(preview.gstAmount)}
                     </Typography>
                   </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
+                  <Grid size={{ xs: 6, sm: 4 }}>
                     <Typography variant="caption" color="text.secondary">Total Including GST</Typography>
                     <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 700, color: '#1D4ED8' }}>
                       {formatINR(preview.totalWithGst)}
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Token Amount ({preview.tokenPercentage}%)
-                    </Typography>
-                    <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 600 }}>
-                      {formatINR(preview.expectedTokenAmount)}
                     </Typography>
                   </Grid>
 
@@ -654,9 +636,13 @@ export const BookingManagementPage: React.FC = () => {
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
-                    <Typography variant="caption" color="text.secondary">Net Vendor Payable</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {preview.shiftingType === 'Local'
+                        ? 'Local Shifting (85%) - 1% TDS of 85%'
+                        : 'Line Shifting (80%) - 1% TDS of 80%'}
+                    </Typography>
                     <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 700 }}>
-                      {formatINR(preview.netVendorPayable)}
+                      {formatINR(preview.shiftingType === 'Local' ? preview.localNetPayable : preview.lineNetPayable)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
@@ -670,7 +656,7 @@ export const BookingManagementPage: React.FC = () => {
                 </Grid>
               ) : (
                 <Typography variant="caption" color="text.secondary">
-                  Enter a valid Base Total Amount above to view live server-calculated GST, Token, Vendor Share, TDS, and PackYatra Revenue.
+                  Enter a valid Base Total Amount above to view live server-calculated GST, Vendor Share, TDS, and PackYatra Revenue.
                 </Typography>
               )}
             </Box>
@@ -732,9 +718,9 @@ export const BookingManagementPage: React.FC = () => {
                 <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 700 }}>{formatINR(viewBooking.totalWithGst)}</Typography>
               </Grid>
               <Grid size={6}>
-                <Typography variant="caption" color="text.secondary">Expected Token (10%) / Collected</Typography>
+                <Typography variant="caption" color="text.secondary">Actual Token Collected</Typography>
                 <Typography variant="body2" className="font-mono-num">
-                  {formatINR(viewBooking.expectedTokenAmount)} / {formatINR(viewBooking.actualTokenReceived)}
+                  {formatINR(viewBooking.actualTokenReceived)}
                 </Typography>
               </Grid>
               <Grid size={6}>
@@ -744,9 +730,15 @@ export const BookingManagementPage: React.FC = () => {
                 </Typography>
               </Grid>
               <Grid size={6}>
-                <Typography variant="caption" color="text.secondary">Net Payable / Paid</Typography>
-                <Typography variant="body2" className="font-mono-num">
-                  {formatINR(viewBooking.netVendorPayable)} / {formatINR(viewBooking.vendorAmountPaid)}
+                <Typography variant="caption" color="text.secondary">
+                  {viewBooking.shiftingType === 'Local'
+                    ? 'Local Shifting (85%) - 1% TDS of 85%'
+                    : 'Line Shifting (80%) - 1% TDS of 80%'}
+                </Typography>
+                <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 600 }}>
+                  {formatINR(viewBooking.shiftingType === 'Local' ? viewBooking.localNetPayable : viewBooking.lineNetPayable)}
+                  {' / Paid: '}
+                  {formatINR(viewBooking.vendorAmountPaid)}
                 </Typography>
               </Grid>
               <Grid size={12}>

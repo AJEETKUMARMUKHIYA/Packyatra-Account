@@ -12,13 +12,13 @@ public record CalculationResultDto(
     decimal GSTPercentage,
     decimal GSTAmount,
     decimal TotalWithGST,
-    decimal TokenPercentage,
-    decimal ExpectedTokenAmount,
     string ShiftingType,
     decimal LocalShifting85,
     decimal LocalTDS1,
+    decimal LocalNetPayable,
     decimal LineShifting80,
     decimal LineTDS1,
+    decimal LineNetPayable,
     decimal PackyatraRevenue15,
     decimal PackyatraRevenue20,
     decimal GrossVendorShare,
@@ -37,7 +37,6 @@ public record CreateBookingRequest(
     decimal GSTPercentage,
     string ShiftingType,
     decimal TotalAmount,
-    DateOnly? TokenDate,
     int VendorId,
     string? Remarks
 );

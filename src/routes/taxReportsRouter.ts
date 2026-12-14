@@ -70,6 +70,7 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
     const rows = await db
       .select({
         tds: tdsRecords,
+        fin: bookingFinancials,
         bookingNumber: bookings.bookingNumber,
         customerName: bookings.customerName,
         shiftingDate: bookings.shiftingDate,
@@ -78,6 +79,7 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
       })
       .from(tdsRecords)
       .innerJoin(bookings, eq(tdsRecords.bookingId, bookings.id))
+      .leftJoin(bookingFinancials, eq(bookings.id, bookingFinancials.bookingId))
       .innerJoin(vendors, eq(tdsRecords.vendorId, vendors.id))
       .where(eq(bookings.isDeleted, false))
       .orderBy(desc(bookings.shiftingDate));
@@ -99,9 +101,16 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
       vendorName: r.vendorName,
       panNumber: r.panNumber,
       shiftingType: r.tds.shiftingType,
+      localShifting85: Number(r.fin?.localShifting85 || 0),
+      localTds1: Number(r.fin?.localTds1 || 0),
+      localNetPayable: Number(r.fin?.localNetPayable || 0),
+      lineShifting80: Number(r.fin?.lineShifting80 || 0),
+      lineTds1: Number(r.fin?.lineTds1 || 0),
+      lineNetPayable: Number(r.fin?.lineNetPayable || 0),
       grossVendorShare: Number(r.tds.grossVendorShare),
       tdsPercentage: Number(r.tds.tdsPercentage),
       tdsAmount: Number(r.tds.tdsAmount),
+      netVendorPayable: Number(r.fin?.netVendorPayable || round2(Number(r.tds.grossVendorShare) - Number(r.tds.tdsAmount))),
       financialYear: r.tds.financialYear,
       paymentStatus: r.tds.paymentStatus,
       depositedDate: r.tds.depositedDate || '',
@@ -114,6 +123,12 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
     const lineTdsTotal = items
       .filter((i) => i.shiftingType === 'Line')
       .reduce((s, i) => round2(s + i.tdsAmount), 0);
+    const localNetPayableTotal = items
+      .filter((i) => i.shiftingType === 'Local')
+      .reduce((s, i) => round2(s + i.localNetPayable), 0);
+    const lineNetPayableTotal = items
+      .filter((i) => i.shiftingType === 'Line')
+      .reduce((s, i) => round2(s + i.lineNetPayable), 0);
     const depositedTotal = items
       .filter((i) => i.paymentStatus === 'Deposited')
       .reduce((s, i) => round2(s + i.tdsAmount), 0);
@@ -123,6 +138,8 @@ taxReportsRouter.get('/tds', async (req: AuthRequest, res) => {
       summary: {
         localTdsTotal,
         lineTdsTotal,
+        localNetPayableTotal,
+        lineNetPayableTotal,
         totalTds: round2(localTdsTotal + lineTdsTotal),
         depositedTotal,
         pendingDepositTotal: Math.max(0, round2(localTdsTotal + lineTdsTotal - depositedTotal)),
@@ -270,7 +287,6 @@ taxReportsRouter.get('/reports/daily-revenue', async (req: AuthRequest, res) => 
         baseAmount: 0,
         gstAmount: 0,
         totalWithGst: 0,
-        expectedToken: 0,
         vendorShare: 0,
         tdsAmount: 0,
         packyatraRevenue: 0,
@@ -279,7 +295,6 @@ taxReportsRouter.get('/reports/daily-revenue', async (req: AuthRequest, res) => 
       entry.baseAmount = round2(entry.baseAmount + Number(b.totalAmount));
       entry.gstAmount = round2(entry.gstAmount + Number(b.gstAmount));
       entry.totalWithGst = round2(entry.totalWithGst + Number(b.totalWithGst));
-      entry.expectedToken = round2(entry.expectedToken + Number(b.expectedTokenAmount));
       entry.vendorShare = round2(entry.vendorShare + Number(fin?.grossVendorShare || 0));
       entry.tdsAmount = round2(entry.tdsAmount + Number(fin?.tdsAmount || 0));
       entry.packyatraRevenue = round2(entry.packyatraRevenue + Number(fin?.packyatraRevenue || 0));
@@ -308,7 +323,6 @@ taxReportsRouter.get('/reports/monthly-revenue', async (req: AuthRequest, res) =
         baseAmount: 0,
         gstAmount: 0,
         totalWithGst: 0,
-        expectedToken: 0,
         vendorShare: 0,
         tdsAmount: 0,
         packyatraRevenue: 0,
@@ -319,7 +333,6 @@ taxReportsRouter.get('/reports/monthly-revenue', async (req: AuthRequest, res) =
       entry.baseAmount = round2(entry.baseAmount + Number(b.totalAmount));
       entry.gstAmount = round2(entry.gstAmount + Number(b.gstAmount));
       entry.totalWithGst = round2(entry.totalWithGst + Number(b.totalWithGst));
-      entry.expectedToken = round2(entry.expectedToken + Number(b.expectedTokenAmount));
       entry.vendorShare = round2(entry.vendorShare + Number(fin?.grossVendorShare || 0));
       entry.tdsAmount = round2(entry.tdsAmount + Number(fin?.tdsAmount || 0));
       entry.packyatraRevenue = round2(entry.packyatraRevenue + Number(fin?.packyatraRevenue || 0));
@@ -347,7 +360,6 @@ taxReportsRouter.get('/reports/customer-wise', async (req: AuthRequest, res) => 
         baseAmount: 0,
         gstAmount: 0,
         totalWithGst: 0,
-        expectedToken: 0,
         packyatraRevenue: 0,
       };
       entry.bookingCount += 1;
@@ -355,7 +367,6 @@ taxReportsRouter.get('/reports/customer-wise', async (req: AuthRequest, res) => 
       entry.baseAmount = round2(entry.baseAmount + Number(b.totalAmount));
       entry.gstAmount = round2(entry.gstAmount + Number(b.gstAmount));
       entry.totalWithGst = round2(entry.totalWithGst + Number(b.totalWithGst));
-      entry.expectedToken = round2(entry.expectedToken + Number(b.expectedTokenAmount));
       entry.packyatraRevenue = round2(entry.packyatraRevenue + Number(fin?.packyatraRevenue || 0));
       map.set(key, entry);
     }
@@ -446,6 +457,8 @@ taxReportsRouter.get('/reports/vendor', async (req: AuthRequest, res) => {
         vendorName: b.vendorName,
         bookingCount: 0,
         baseAmount: 0,
+        localNetPayable: 0,
+        lineNetPayable: 0,
         grossVendorShare: 0,
         tdsAmount: 0,
         netVendorPayable: 0,
@@ -454,6 +467,8 @@ taxReportsRouter.get('/reports/vendor', async (req: AuthRequest, res) => {
       };
       entry.bookingCount += 1;
       entry.baseAmount = round2(entry.baseAmount + Number(b.totalAmount));
+      entry.localNetPayable = round2(entry.localNetPayable + Number(fin?.localNetPayable || 0));
+      entry.lineNetPayable = round2(entry.lineNetPayable + Number(fin?.lineNetPayable || 0));
       entry.grossVendorShare = round2(entry.grossVendorShare + Number(fin?.grossVendorShare || 0));
       entry.tdsAmount = round2(entry.tdsAmount + Number(fin?.tdsAmount || 0));
       entry.netVendorPayable = round2(entry.netVendorPayable + Number(fin?.netVendorPayable || 0));
@@ -484,9 +499,16 @@ taxReportsRouter.get('/reports/tds', async (req: AuthRequest, res) => {
         customerName: b.customerName,
         vendorName: b.vendorName,
         shiftingType: b.shiftingType,
+        localShifting85: Number(fin?.localShifting85 || 0),
+        localTds1: Number(fin?.localTds1 || 0),
+        localNetPayable: Number(fin?.localNetPayable || 0),
+        lineShifting80: Number(fin?.lineShifting80 || 0),
+        lineTds1: Number(fin?.lineTds1 || 0),
+        lineNetPayable: Number(fin?.lineNetPayable || 0),
         grossVendorShare: Number(fin?.grossVendorShare || 0),
         tdsPercentage: Number(tds?.tdsPercentage || fin?.tdsPctSnapshot || 1),
         tdsAmount: Number(fin?.tdsAmount || 0),
+        netVendorPayable: Number(fin?.netVendorPayable || 0),
         financialYear: tds?.financialYear || '',
         paymentStatus: tds?.paymentStatus || 'Accrued',
       };
@@ -533,20 +555,15 @@ taxReportsRouter.get('/reports/token-collection', async (req: AuthRequest, res) 
     }
 
     const items = rows.map(({ booking: b }) => {
-      const expected = Number(b.expectedTokenAmount);
       const received = paidMap.get(b.id) || 0;
-      const outstanding = Math.max(0, round2(expected - received));
-      const status = received <= 0 ? 'Pending' : received >= expected ? 'Paid' : 'Partially Paid';
+      const status = received > 0 ? 'Paid' : 'Pending';
       return {
         bookingId: b.id,
         bookingNumber: b.bookingNumber,
         shiftingDate: b.shiftingDate,
-        tokenDate: b.tokenDate || '',
         customerName: b.customerName,
         totalAmount: Number(b.totalAmount),
-        expectedTokenAmount: expected,
         actualAmountReceived: received,
-        outstandingTokenAmount: outstanding,
         paymentStatus: status,
       };
     });
@@ -579,6 +596,12 @@ taxReportsRouter.get('/reports/vendor-payments', async (req: AuthRequest, res) =
         customerName: b.customerName,
         vendorName: b.vendorName,
         shiftingType: b.shiftingType,
+        localShifting85: Number(fin?.localShifting85 || 0),
+        localTds1: Number(fin?.localTds1 || 0),
+        localNetPayable: Number(fin?.localNetPayable || 0),
+        lineShifting80: Number(fin?.lineShifting80 || 0),
+        lineTds1: Number(fin?.lineTds1 || 0),
+        lineNetPayable: Number(fin?.lineNetPayable || 0),
         grossVendorShare: Number(fin?.grossVendorShare || 0),
         tdsAmount: Number(fin?.tdsAmount || 0),
         netPayable,
@@ -612,6 +635,12 @@ taxReportsRouter.get('/reports/shifting-type', async (req: AuthRequest, res) => 
       gstPercentage: Number(b.gstPercentage),
       gstAmount: Number(b.gstAmount),
       totalWithGst: Number(b.totalWithGst),
+      localShifting85: Number(fin?.localShifting85 || 0),
+      localTds1: Number(fin?.localTds1 || 0),
+      localNetPayable: Number(fin?.localNetPayable || 0),
+      lineShifting80: Number(fin?.lineShifting80 || 0),
+      lineTds1: Number(fin?.lineTds1 || 0),
+      lineNetPayable: Number(fin?.lineNetPayable || 0),
       grossVendorShare: Number(fin?.grossVendorShare || 0),
       tdsAmount: Number(fin?.tdsAmount || 0),
       netVendorPayable: Number(fin?.netVendorPayable || 0),

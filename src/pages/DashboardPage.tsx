@@ -33,15 +33,15 @@ interface SummaryResponse {
     totalBaseRevenue: number;
     totalGstAmount: number;
     totalRevenueIncludingGst: number;
-    totalTokenAmount: number;
     actualTokenCollected: number;
-    pendingTokenAmount: number;
     totalLocalShiftingAmount: number;
     totalLineShiftingAmount: number;
     totalLocalVendorShare: number;
     totalLineVendorShare: number;
     totalLocalTds: number;
     totalLineTds: number;
+    totalLocalNetPayable: number;
+    totalLineNetPayable: number;
     totalTds: number;
     totalPackYatraRevenue: number;
     localPackYatraRevenue: number;
@@ -154,12 +154,13 @@ export const DashboardPage: React.FC = () => {
         { label: 'Total Base Revenue', value: formatINR(k.totalBaseRevenue), sub: 'Excl. GST base total', accent: '#0F172A' },
         { label: 'Total GST Amount', value: formatINR(k.totalGstAmount), sub: '0% / 10% / 18% accrued', accent: '#0284C7' },
         { label: 'Total Revenue Incl. GST', value: formatINR(k.totalRevenueIncludingGst), sub: 'Customer billed total', accent: '#1D4ED8' },
-        { label: 'Total Token Amount (10%)', value: formatINR(k.totalTokenAmount), sub: `Collected: ${formatINR(k.actualTokenCollected)}`, accent: '#0F172A' },
-        { label: 'Pending Token Amount', value: formatINR(k.pendingTokenAmount), sub: 'Expected minus actual receipts', accent: k.pendingTokenAmount > 0 ? '#D97706' : '#16A34A' },
+        { label: 'Actual Token Collected', value: formatINR(k.actualTokenCollected), sub: 'Advance receipts logged', accent: '#16A34A' },
         { label: 'Total Local Shifting', value: formatINR(k.totalLocalShiftingAmount), sub: 'Base revenue (Local)', accent: '#0F172A' },
         { label: 'Total Line Shifting', value: formatINR(k.totalLineShiftingAmount), sub: 'Base revenue (Line)', accent: '#0F172A' },
-        { label: 'Local Vendor Share (85%)', value: formatINR(k.totalLocalVendorShare), sub: `Local TDS (1%): ${formatINR(k.totalLocalTds)}`, accent: '#0F172A' },
-        { label: 'Line Vendor Share (80%)', value: formatINR(k.totalLineVendorShare), sub: `Line TDS (1%): ${formatINR(k.totalLineTds)}`, accent: '#0F172A' },
+        { label: 'Local Vendor Share (85%)', value: formatINR(k.totalLocalVendorShare), sub: `TDS 1%: ${formatINR(k.totalLocalTds)} · Net (85% - 1% TDS): ${formatINR(k.totalLocalNetPayable)}`, accent: '#0F172A' },
+        { label: 'Line Vendor Share (80%)', value: formatINR(k.totalLineVendorShare), sub: `TDS 1%: ${formatINR(k.totalLineTds)} · Net (80% - 1% TDS): ${formatINR(k.totalLineNetPayable)}`, accent: '#0F172A' },
+        { label: 'Local Shifting (85%) - 1% TDS of 85%', value: formatINR(k.totalLocalNetPayable), sub: `After deducting ${formatINR(k.totalLocalTds)} TDS`, accent: '#1D4ED8' },
+        { label: 'Line Shifting (80%) - 1% TDS of 80%', value: formatINR(k.totalLineNetPayable), sub: `After deducting ${formatINR(k.totalLineTds)} TDS`, accent: '#0284C7' },
         { label: 'Total TDS (1%)', value: formatINR(k.totalTds), sub: 'Deducted on vendor share', accent: '#0F172A' },
         { label: 'Total PackYatra Revenue', value: formatINR(k.totalPackYatraRevenue), sub: `15%: ${formatINRCompact(k.localPackYatraRevenue)} · 20%: ${formatINRCompact(k.linePackYatraRevenue)}`, accent: '#16A34A' },
       ]
@@ -231,10 +232,10 @@ export const DashboardPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* 12 KPI Cards */}
+      {/* 13 KPI Cards */}
       <Grid container spacing={2}>
         {loading
-          ? Array.from({ length: 12 }).map((_, i) => (
+          ? Array.from({ length: 13 }).map((_, i) => (
               <Grid key={i} size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
                 <Paper sx={{ p: 2.25 }}>
                   <Skeleton width="55%" height={18} />

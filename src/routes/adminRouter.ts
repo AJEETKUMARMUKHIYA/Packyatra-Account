@@ -54,7 +54,6 @@ adminRouter.put('/calculations/settings', requireRole('Admin'), async (req: Auth
     const body = req.body || {};
     const updates: Array<{ key: string; value: string }> = [
       { key: 'COMPANY_NAME', value: String(body.companyName || 'Packyatra Relocation Private Limited').trim() },
-      { key: 'TOKEN_PERCENTAGE', value: String(Number(body.tokenPercentage ?? 10)) },
       { key: 'LOCAL_VENDOR_SHARE_PCT', value: String(Number(body.localVendorSharePct ?? 85)) },
       { key: 'LOCAL_TDS_PCT', value: String(Number(body.localTdsPct ?? 1)) },
       { key: 'LOCAL_PACKYATRA_PCT', value: String(Number(body.localPackyatraPct ?? 15)) },

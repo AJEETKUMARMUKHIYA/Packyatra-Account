@@ -16,16 +16,15 @@ export interface MisBookingRow {
   totalAmount: number;
   gstAmount: number;
   totalWithGst: number;
-  tokenDate: string;
-  expectedTokenAmount: number;
   actualTokenReceived: number;
-  outstandingTokenAmount: number;
   vendorId: number;
   vendorName: string;
   localShifting85: number;
   localTds1: number;
+  localNetPayable: number;
   lineShifting80: number;
   lineTds1: number;
+  lineNetPayable: number;
   packyatraRevenue15: number;
   packyatraRevenue20: number;
   grossVendorShare: number;
@@ -38,7 +37,7 @@ export interface MisBookingRow {
 }
 
 /**
- * Exports Revenue MIS rows in the exact 20-column PackYatra MIS Excel structure.
+ * Exports Revenue MIS rows in the 20-column PackYatra MIS Excel structure.
  */
 export function exportRevenueMisToExcel(rows: MisBookingRow[], filename = 'PackYatra_Revenue_MIS.xlsx') {
   const mapped = rows.map((r) => ({
@@ -52,13 +51,13 @@ export function exportRevenueMisToExcel(rows: MisBookingRow[], filename = 'PackY
     'Total Amount': r.totalAmount,
     'GST Amount': r.gstAmount,
     'Total + GST': r.totalWithGst,
-    'Token Date': r.tokenDate ? formatDateDDMMYYYY(r.tokenDate) : '',
-    'Token Amount (10%)': r.expectedTokenAmount,
     'Vendor Name': r.vendorName,
     'Local Shifting (85%)': r.shiftingType === 'Local' ? r.localShifting85 : 0,
     'Local 1% TDS of 85%': r.shiftingType === 'Local' ? r.localTds1 : 0,
+    'Local Shifting (85%) - 1% TDS of 85%': r.shiftingType === 'Local' ? r.localNetPayable : 0,
     'Line Shifting (80%)': r.shiftingType === 'Line' ? r.lineShifting80 : 0,
     'Line 1% TDS of 80%': r.shiftingType === 'Line' ? r.lineTds1 : 0,
+    'Line Shifting (80%) - 1% TDS of 80%': r.shiftingType === 'Line' ? r.lineNetPayable : 0,
     'Packyatra Revenue (15%)': r.shiftingType === 'Local' ? r.packyatraRevenue15 : 0,
     'Packyatra Revenue (20%)': r.shiftingType === 'Line' ? r.packyatraRevenue20 : 0,
     Remarks: r.remarks || '',
@@ -126,13 +125,13 @@ export function downloadSampleMisTemplate() {
       'Total Amount': 10000,
       'GST Amount': 1800,
       'Total + GST': 11800,
-      'Token Date': '10-12-2026',
-      'Token Amount (10%)': 1000,
       'Vendor Name': 'Southern Cargo Carriers',
       'Local Shifting (85%)': 8500,
       'Local 1% TDS of 85%': 85,
+      'Local Shifting (85%) - 1% TDS of 85%': 8415,
       'Line Shifting (80%)': 0,
       'Line 1% TDS of 80%': 0,
+      'Line Shifting (80%) - 1% TDS of 80%': 0,
       'Packyatra Revenue (15%)': 1500,
       'Packyatra Revenue (20%)': 0,
       Remarks: 'Sample Local Shifting import row (backend recalculates all amounts)',

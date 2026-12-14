@@ -38,7 +38,6 @@ interface ParsedImportRow {
   gstPercentage: string;
   shiftingType: string;
   totalAmount: string;
-  tokenDate: string;
   vendorName: string;
   remarks: string;
 }
@@ -108,7 +107,6 @@ export const ExcelImportExportPage: React.FC = () => {
           gstPercentage: String(getCol(['gst %', 'gst%', 'gst percentage', 'gstpercentage', 'gst'])).trim(),
           shiftingType: String(getCol(['shifting type', 'shiftingtype', 'type'])).trim(),
           totalAmount: String(getCol(['total amount', 'totalamount', 'base amount', 'amount'])).trim(),
-          tokenDate: excelSerialToIso(getCol(['token date', 'tokendate'])),
           vendorName: String(getCol(['vendor name', 'vendorname', 'vendor'])).trim(),
           remarks: String(getCol(['remarks', 'notes'])).trim(),
         };
@@ -178,7 +176,7 @@ export const ExcelImportExportPage: React.FC = () => {
                 Export PackYatra Revenue MIS (20 Columns)
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                Generates an Excel workbook matching the exact 20-column Revenue MIS ledger, including Sl No, GST, Token 10%, Local 85%/1% TDS/15%, and Line 80%/1% TDS/20%.
+                Generates an Excel workbook matching the 20-column Revenue MIS ledger, including Sl No, GST, Local 85%/1% TDS/85%-1% TDS/15%, and Line 80%/1% TDS/80%-1% TDS/20%.
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>

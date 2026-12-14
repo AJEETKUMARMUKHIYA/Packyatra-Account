@@ -1,7 +1,6 @@
 export type ShiftingType = 'Local' | 'Line';
 
 export interface CalculationSettings {
-  tokenPercentage: number;
   localVendorSharePct: number;
   localTdsPct: number;
   localPackyatraPct: number;
@@ -12,7 +11,6 @@ export interface CalculationSettings {
 }
 
 export const DEFAULT_CALCULATION_SETTINGS: CalculationSettings = {
-  tokenPercentage: 10,
   localVendorSharePct: 85,
   localTdsPct: 1,
   localPackyatraPct: 15,
@@ -34,13 +32,13 @@ export interface BookingCalculationResult {
   gstPercentage: number;
   gstAmount: number;
   totalWithGst: number;
-  tokenPercentage: number;
-  expectedTokenAmount: number;
   shiftingType: ShiftingType;
   localShifting85: number;
   localTds1: number;
+  localNetPayable: number;
   lineShifting80: number;
   lineTds1: number;
+  lineNetPayable: number;
   packyatraRevenue15: number;
   packyatraRevenue20: number;
   grossVendorShare: number;
@@ -116,12 +114,13 @@ export function calculateBookingFinancials(
   const baseAmount = round2(totalAmount);
   const gstAmount = round2((baseAmount * gstPercentage) / 100);
   const totalWithGst = round2(baseAmount + gstAmount);
-  const expectedTokenAmount = round2((baseAmount * settings.tokenPercentage) / 100);
 
   let localShifting85 = 0;
   let localTds1 = 0;
+  let localNetPayable = 0;
   let lineShifting80 = 0;
   let lineTds1 = 0;
+  let lineNetPayable = 0;
   let packyatraRevenue15 = 0;
   let packyatraRevenue20 = 0;
   let grossVendorShare = 0;
@@ -138,6 +137,7 @@ export function calculateBookingFinancials(
 
     localShifting85 = round2((baseAmount * vendorSharePctApplied) / 100);
     localTds1 = round2((localShifting85 * tdsPercentage) / 100);
+    localNetPayable = round2(localShifting85 - localTds1);
     packyatraRevenue15 = round2((baseAmount * packyatraPctApplied) / 100);
 
     grossVendorShare = localShifting85;
@@ -150,6 +150,7 @@ export function calculateBookingFinancials(
 
     lineShifting80 = round2((baseAmount * vendorSharePctApplied) / 100);
     lineTds1 = round2((lineShifting80 * tdsPercentage) / 100);
+    lineNetPayable = round2(lineShifting80 - lineTds1);
     packyatraRevenue20 = round2((baseAmount * packyatraPctApplied) / 100);
 
     grossVendorShare = lineShifting80;
@@ -164,13 +165,13 @@ export function calculateBookingFinancials(
     gstPercentage,
     gstAmount,
     totalWithGst,
-    tokenPercentage: settings.tokenPercentage,
-    expectedTokenAmount,
     shiftingType: input.shiftingType,
     localShifting85,
     localTds1,
+    localNetPayable,
     lineShifting80,
     lineTds1,
+    lineNetPayable,
     packyatraRevenue15,
     packyatraRevenue20,
     grossVendorShare,

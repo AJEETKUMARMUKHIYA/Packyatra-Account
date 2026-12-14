@@ -104,15 +104,15 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
     let totalBaseRevenue = 0;
     let totalGstAmount = 0;
     let totalRevenueIncludingGst = 0;
-    let totalTokenAmount = 0;
     let actualTokenCollected = 0;
-    let pendingTokenAmount = 0;
     let totalLocalShiftingAmount = 0;
     let totalLineShiftingAmount = 0;
     let totalLocalVendorShare = 0;
     let totalLineVendorShare = 0;
     let totalLocalTds = 0;
     let totalLineTds = 0;
+    let totalLocalNetPayable = 0;
+    let totalLineNetPayable = 0;
     let totalTds = 0;
     let totalPackYatraRevenue = 0;
     let localPackYatraRevenue = 0;
@@ -148,14 +148,14 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       const base = Number(b.totalAmount);
       const gst = Number(b.gstAmount);
       const withGst = Number(b.totalWithGst);
-      const expectedToken = Number(b.expectedTokenAmount);
       const tokenCollected = tokenPaidByBooking.get(b.id) || 0;
-      const tokenPending = Math.max(0, round2(expectedToken - tokenCollected));
 
       const localShare = Number(fin?.localShifting85 || 0);
       const localTds = Number(fin?.localTds1 || 0);
+      const localNet = Number(fin?.localNetPayable || 0);
       const lineShare = Number(fin?.lineShifting80 || 0);
       const lineTds = Number(fin?.lineTds1 || 0);
+      const lineNet = Number(fin?.lineNetPayable || 0);
       const py15 = Number(fin?.packyatraRevenue15 || 0);
       const py20 = Number(fin?.packyatraRevenue20 || 0);
       const tds = Number(fin?.tdsAmount || 0);
@@ -166,19 +166,19 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       totalBaseRevenue = round2(totalBaseRevenue + base);
       totalGstAmount = round2(totalGstAmount + gst);
       totalRevenueIncludingGst = round2(totalRevenueIncludingGst + withGst);
-      totalTokenAmount = round2(totalTokenAmount + expectedToken);
       actualTokenCollected = round2(actualTokenCollected + tokenCollected);
-      pendingTokenAmount = round2(pendingTokenAmount + tokenPending);
 
       if (b.shiftingType === 'Local') {
         totalLocalShiftingAmount = round2(totalLocalShiftingAmount + base);
         totalLocalVendorShare = round2(totalLocalVendorShare + localShare);
         totalLocalTds = round2(totalLocalTds + localTds);
+        totalLocalNetPayable = round2(totalLocalNetPayable + localNet);
         localPackYatraRevenue = round2(localPackYatraRevenue + py15);
       } else {
         totalLineShiftingAmount = round2(totalLineShiftingAmount + base);
         totalLineVendorShare = round2(totalLineVendorShare + lineShare);
         totalLineTds = round2(totalLineTds + lineTds);
+        totalLineNetPayable = round2(totalLineNetPayable + lineNet);
         linePackYatraRevenue = round2(linePackYatraRevenue + py20);
       }
 
@@ -255,15 +255,15 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         totalBaseRevenue,
         totalGstAmount,
         totalRevenueIncludingGst,
-        totalTokenAmount,
         actualTokenCollected,
-        pendingTokenAmount,
         totalLocalShiftingAmount,
         totalLineShiftingAmount,
         totalLocalVendorShare,
         totalLineVendorShare,
         totalLocalTds,
         totalLineTds,
+        totalLocalNetPayable,
+        totalLineNetPayable,
         totalTds,
         totalPackYatraRevenue,
         localPackYatraRevenue,
@@ -276,6 +276,7 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
             name: 'Local Shifting (85/15)',
             baseRevenue: totalLocalShiftingAmount,
             vendorShare: totalLocalVendorShare,
+            netPayable: totalLocalNetPayable,
             packyatraRevenue: localPackYatraRevenue,
             count: rows.filter((r) => r.booking.shiftingType === 'Local').length,
           },
@@ -283,6 +284,7 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
             name: 'Line Shifting (80/20)',
             baseRevenue: totalLineShiftingAmount,
             vendorShare: totalLineVendorShare,
+            netPayable: totalLineNetPayable,
             packyatraRevenue: linePackYatraRevenue,
             count: rows.filter((r) => r.booking.shiftingType === 'Line').length,
           },
@@ -352,7 +354,6 @@ bookingsRouter.get('/', async (req: AuthRequest, res) => {
 
     const items = sliced.map(({ booking: b, fin }) => {
       const actualTokenReceived = tokenMap.get(b.id) || 0;
-      const expectedToken = Number(b.expectedTokenAmount);
       const vendorPaid = vpMap.get(b.id) || 0;
       const netPayable = Number(fin?.netVendorPayable || 0);
 
@@ -369,16 +370,15 @@ bookingsRouter.get('/', async (req: AuthRequest, res) => {
         totalAmount: Number(b.totalAmount),
         gstAmount: Number(b.gstAmount),
         totalWithGst: Number(b.totalWithGst),
-        tokenDate: b.tokenDate || '',
-        expectedTokenAmount: expectedToken,
         actualTokenReceived,
-        outstandingTokenAmount: Math.max(0, round2(expectedToken - actualTokenReceived)),
         vendorId: b.vendorId,
         vendorName: b.vendorName,
         localShifting85: Number(fin?.localShifting85 || 0),
         localTds1: Number(fin?.localTds1 || 0),
+        localNetPayable: Number(fin?.localNetPayable || 0),
         lineShifting80: Number(fin?.lineShifting80 || 0),
         lineTds1: Number(fin?.lineTds1 || 0),
+        lineNetPayable: Number(fin?.lineNetPayable || 0),
         packyatraRevenue15: Number(fin?.packyatraRevenue15 || 0),
         packyatraRevenue20: Number(fin?.packyatraRevenue20 || 0),
         grossVendorShare: Number(fin?.grossVendorShare || 0),
@@ -452,14 +452,15 @@ bookingsRouter.get('/:id', async (req: AuthRequest, res) => {
         totalAmount: Number(row.booking.totalAmount),
         gstAmount: Number(row.booking.gstAmount),
         totalWithGst: Number(row.booking.totalWithGst),
-        expectedTokenAmount: Number(row.booking.expectedTokenAmount),
       },
       financials: row.fin
         ? {
             localShifting85: Number(row.fin.localShifting85),
             localTds1: Number(row.fin.localTds1),
+            localNetPayable: Number(row.fin.localNetPayable),
             lineShifting80: Number(row.fin.lineShifting80),
             lineTds1: Number(row.fin.lineTds1),
+            lineNetPayable: Number(row.fin.lineNetPayable),
             packyatraRevenue15: Number(row.fin.packyatraRevenue15),
             packyatraRevenue20: Number(row.fin.packyatraRevenue20),
             grossVendorShare: Number(row.fin.grossVendorShare),
@@ -489,7 +490,6 @@ bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthReq
     const shiftingType = String(body.shiftingType || '').trim() as ShiftingType;
     const gstPercentage = Number(body.gstPercentage);
     const totalAmount = Number(body.totalAmount);
-    const tokenDate = body.tokenDate ? normalizeIncomingDate(body.tokenDate) : null;
     const vendorId = Number(body.vendorId);
     const remarks = String(body.remarks || '').trim();
 
@@ -503,10 +503,6 @@ bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthReq
     }
     if (!shiftingFrom || !shiftingTo) {
       res.status(400).json({ error: 'Shifting From and Shifting To locations are required.' });
-      return;
-    }
-    if (body.tokenDate && !tokenDate) {
-      res.status(400).json({ error: 'Token Date must be a valid date.' });
       return;
     }
     if (!Number.isInteger(vendorId) || vendorId <= 0) {
@@ -562,8 +558,6 @@ bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthReq
           totalAmount: calc.baseAmount.toFixed(2),
           gstAmount: calc.gstAmount.toFixed(2),
           totalWithGst: calc.totalWithGst.toFixed(2),
-          tokenDate,
-          expectedTokenAmount: calc.expectedTokenAmount.toFixed(2),
           vendorId: vendor.id,
           vendorName: vendor.vendorName,
           remarks,
@@ -577,15 +571,16 @@ bookingsRouter.post('/', requireRole('Admin', 'Operations'), async (req: AuthReq
         bookingId: newBooking.id,
         localShifting85: calc.localShifting85.toFixed(2),
         localTds1: calc.localTds1.toFixed(2),
+        localNetPayable: calc.localNetPayable.toFixed(2),
         lineShifting80: calc.lineShifting80.toFixed(2),
         lineTds1: calc.lineTds1.toFixed(2),
+        lineNetPayable: calc.lineNetPayable.toFixed(2),
         packyatraRevenue15: calc.packyatraRevenue15.toFixed(2),
         packyatraRevenue20: calc.packyatraRevenue20.toFixed(2),
         grossVendorShare: calc.grossVendorShare.toFixed(2),
         tdsAmount: calc.tdsAmount.toFixed(2),
         netVendorPayable: calc.netVendorPayable.toFixed(2),
         packyatraRevenue: calc.packyatraRevenue.toFixed(2),
-        tokenPercentageSnapshot: calc.tokenPercentage.toFixed(2),
         vendorSharePctSnapshot: calc.vendorSharePctApplied.toFixed(2),
         tdsPctSnapshot: calc.tdsPercentage.toFixed(2),
         packyatraPctSnapshot: calc.packyatraPctApplied.toFixed(2),
@@ -652,10 +647,6 @@ bookingsRouter.put('/:id', requireRole('Admin', 'Operations'), async (req: AuthR
     const shiftingType = String(body.shiftingType ?? existing.shiftingType).trim() as ShiftingType;
     const gstPercentage = Number(body.gstPercentage ?? existing.gstPercentage);
     const totalAmount = Number(body.totalAmount ?? existing.totalAmount);
-    const tokenDate =
-      body.tokenDate === '' || body.tokenDate === null
-        ? null
-        : normalizeIncomingDate(body.tokenDate ?? existing.tokenDate);
     const vendorId = Number(body.vendorId ?? existing.vendorId);
     const remarks = String(body.remarks ?? existing.remarks).trim();
 
@@ -698,8 +689,6 @@ bookingsRouter.put('/:id', requireRole('Admin', 'Operations'), async (req: AuthR
           totalAmount: calc.baseAmount.toFixed(2),
           gstAmount: calc.gstAmount.toFixed(2),
           totalWithGst: calc.totalWithGst.toFixed(2),
-          tokenDate,
-          expectedTokenAmount: calc.expectedTokenAmount.toFixed(2),
           vendorId: vendor.id,
           vendorName: vendor.vendorName,
           remarks,
@@ -714,15 +703,16 @@ bookingsRouter.put('/:id', requireRole('Admin', 'Operations'), async (req: AuthR
         .set({
           localShifting85: calc.localShifting85.toFixed(2),
           localTds1: calc.localTds1.toFixed(2),
+          localNetPayable: calc.localNetPayable.toFixed(2),
           lineShifting80: calc.lineShifting80.toFixed(2),
           lineTds1: calc.lineTds1.toFixed(2),
+          lineNetPayable: calc.lineNetPayable.toFixed(2),
           packyatraRevenue15: calc.packyatraRevenue15.toFixed(2),
           packyatraRevenue20: calc.packyatraRevenue20.toFixed(2),
           grossVendorShare: calc.grossVendorShare.toFixed(2),
           tdsAmount: calc.tdsAmount.toFixed(2),
           netVendorPayable: calc.netVendorPayable.toFixed(2),
           packyatraRevenue: calc.packyatraRevenue.toFixed(2),
-          tokenPercentageSnapshot: calc.tokenPercentage.toFixed(2),
           vendorSharePctSnapshot: calc.vendorSharePctApplied.toFixed(2),
           tdsPctSnapshot: calc.tdsPercentage.toFixed(2),
           packyatraPctSnapshot: calc.packyatraPctApplied.toFixed(2),
@@ -873,7 +863,6 @@ bookingsRouter.post(
         const shiftingType: ShiftingType | '' =
           rawType === 'local' ? 'Local' : rawType === 'line' ? 'Line' : '';
         const totalAmount = Number(String(raw.totalAmount ?? '').replace(/[₹,\s]/g, ''));
-        const tokenDate = raw.tokenDate ? normalizeIncomingDate(raw.tokenDate) : null;
         const vendorNameInput = String(raw.vendorName || '').trim();
         const remarks = String(raw.remarks || '').trim();
 
@@ -891,9 +880,6 @@ bookingsRouter.post(
         }
         if (!vendorNameInput) {
           rowIssues.push('Missing Vendor Name');
-        }
-        if (raw.tokenDate && !tokenDate) {
-          rowIssues.push('Invalid Token Date format');
         }
 
         if (rowIssues.length > 0) {
@@ -982,8 +968,6 @@ bookingsRouter.post(
               totalAmount: calc.baseAmount.toFixed(2),
               gstAmount: calc.gstAmount.toFixed(2),
               totalWithGst: calc.totalWithGst.toFixed(2),
-              tokenDate,
-              expectedTokenAmount: calc.expectedTokenAmount.toFixed(2),
               vendorId: vendor!.id,
               vendorName: vendor!.vendorName,
               remarks,
@@ -997,15 +981,16 @@ bookingsRouter.post(
             bookingId: createdBooking.id,
             localShifting85: calc.localShifting85.toFixed(2),
             localTds1: calc.localTds1.toFixed(2),
+            localNetPayable: calc.localNetPayable.toFixed(2),
             lineShifting80: calc.lineShifting80.toFixed(2),
             lineTds1: calc.lineTds1.toFixed(2),
+            lineNetPayable: calc.lineNetPayable.toFixed(2),
             packyatraRevenue15: calc.packyatraRevenue15.toFixed(2),
             packyatraRevenue20: calc.packyatraRevenue20.toFixed(2),
             grossVendorShare: calc.grossVendorShare.toFixed(2),
             tdsAmount: calc.tdsAmount.toFixed(2),
             netVendorPayable: calc.netVendorPayable.toFixed(2),
             packyatraRevenue: calc.packyatraRevenue.toFixed(2),
-            tokenPercentageSnapshot: calc.tokenPercentage.toFixed(2),
             vendorSharePctSnapshot: calc.vendorSharePctApplied.toFixed(2),
             tdsPctSnapshot: calc.tdsPercentage.toFixed(2),
             packyatraPctSnapshot: calc.packyatraPctApplied.toFixed(2),

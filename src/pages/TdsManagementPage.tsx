@@ -35,9 +35,16 @@ interface TdsRow {
   vendorName: string;
   panNumber: string;
   shiftingType: 'Local' | 'Line';
+  localShifting85: number;
+  localTds1: number;
+  localNetPayable: number;
+  lineShifting80: number;
+  lineTds1: number;
+  lineNetPayable: number;
   grossVendorShare: number;
   tdsPercentage: number;
   tdsAmount: number;
+  netVendorPayable: number;
   financialYear: string;
   paymentStatus: string;
   depositedDate: string;
@@ -52,6 +59,8 @@ export const TdsManagementPage: React.FC = () => {
   const [summary, setSummary] = useState({
     localTdsTotal: 0,
     lineTdsTotal: 0,
+    localNetPayableTotal: 0,
+    lineNetPayableTotal: 0,
     totalTds: 0,
     depositedTotal: 0,
     pendingDepositTotal: 0,
@@ -145,12 +154,18 @@ export const TdsManagementPage: React.FC = () => {
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Local TDS (1% of 85%)</Typography>
             <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5 }}>{formatINR(summary.localTdsTotal)}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Net (85% - 1% TDS): {formatINR(summary.localNetPayableTotal)}
+            </Typography>
           </Paper>
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Line TDS (1% of 80%)</Typography>
             <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5 }}>{formatINR(summary.lineTdsTotal)}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Net (80% - 1% TDS): {formatINR(summary.lineNetPayableTotal)}
+            </Typography>
           </Paper>
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
@@ -180,6 +195,8 @@ export const TdsManagementPage: React.FC = () => {
                 <TableCell align="right">Gross Vendor Share</TableCell>
                 <TableCell align="right">TDS %</TableCell>
                 <TableCell align="right">TDS Amount</TableCell>
+                <TableCell align="right">Local (85% - 1% TDS)</TableCell>
+                <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Challan / Date</TableCell>
                 {canManageTax && <TableCell align="right">Action</TableCell>}
@@ -189,7 +206,7 @@ export const TdsManagementPage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={11}><Skeleton height={22} /></TableCell>
+                    <TableCell colSpan={13}><Skeleton height={22} /></TableCell>
                   </TableRow>
                 ))
               ) : (
@@ -203,6 +220,12 @@ export const TdsManagementPage: React.FC = () => {
                     <TableCell align="right" className="font-mono-num">{formatINR(r.grossVendorShare)}</TableCell>
                     <TableCell align="right" className="font-mono-num">{r.tdsPercentage}%</TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 700 }}>{formatINR(r.tdsAmount)}</TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.shiftingType === 'Local' ? formatINR(r.localNetPayable) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.shiftingType === 'Line' ? formatINR(r.lineNetPayable) : '—'}
+                    </TableCell>
                     <TableCell sx={{ fontWeight: 600, color: r.paymentStatus === 'Deposited' ? '#16A34A' : '#D97706' }}>
                       {r.paymentStatus}
                     </TableCell>

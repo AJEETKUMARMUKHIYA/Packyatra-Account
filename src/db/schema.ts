@@ -97,8 +97,6 @@ export const bookings = pgTable(
     totalAmount: numeric('total_amount', { precision: 18, scale: 2 }).notNull(),
     gstAmount: numeric('gst_amount', { precision: 18, scale: 2 }).notNull(),
     totalWithGst: numeric('total_with_gst', { precision: 18, scale: 2 }).notNull(),
-    tokenDate: text('token_date'), // YYYY-MM-DD (manual)
-    expectedTokenAmount: numeric('expected_token_amount', { precision: 18, scale: 2 }).notNull(),
     vendorId: integer('vendor_id')
       .references(() => vendors.id)
       .notNull(),
@@ -127,15 +125,16 @@ export const bookingFinancials = pgTable('booking_financials', {
     .unique(),
   localShifting85: numeric('local_shifting_85', { precision: 18, scale: 2 }).notNull().default('0.00'),
   localTds1: numeric('local_tds_1', { precision: 18, scale: 2 }).notNull().default('0.00'),
+  localNetPayable: numeric('local_net_payable', { precision: 18, scale: 2 }).notNull().default('0.00'),
   lineShifting80: numeric('line_shifting_80', { precision: 18, scale: 2 }).notNull().default('0.00'),
   lineTds1: numeric('line_tds_1', { precision: 18, scale: 2 }).notNull().default('0.00'),
+  lineNetPayable: numeric('line_net_payable', { precision: 18, scale: 2 }).notNull().default('0.00'),
   packyatraRevenue15: numeric('packyatra_revenue_15', { precision: 18, scale: 2 }).notNull().default('0.00'),
   packyatraRevenue20: numeric('packyatra_revenue_20', { precision: 18, scale: 2 }).notNull().default('0.00'),
   grossVendorShare: numeric('gross_vendor_share', { precision: 18, scale: 2 }).notNull(),
   tdsAmount: numeric('tds_amount', { precision: 18, scale: 2 }).notNull(),
   netVendorPayable: numeric('net_vendor_payable', { precision: 18, scale: 2 }).notNull(),
   packyatraRevenue: numeric('packyatra_revenue', { precision: 18, scale: 2 }).notNull(),
-  tokenPercentageSnapshot: numeric('token_percentage_snapshot', { precision: 5, scale: 2 }).notNull(),
   vendorSharePctSnapshot: numeric('vendor_share_pct_snapshot', { precision: 5, scale: 2 }).notNull(),
   tdsPctSnapshot: numeric('tds_pct_snapshot', { precision: 5, scale: 2 }).notNull(),
   packyatraPctSnapshot: numeric('packyatra_pct_snapshot', { precision: 5, scale: 2 }).notNull(),
@@ -150,8 +149,6 @@ export const tokenPayments = pgTable('token_payments', {
   bookingId: integer('booking_id')
     .references(() => bookings.id, { onDelete: 'cascade' })
     .notNull(),
-  tokenDate: text('token_date'), // YYYY-MM-DD
-  expectedTokenAmount: numeric('expected_token_amount', { precision: 18, scale: 2 }).notNull(),
   actualAmountReceived: numeric('actual_amount_received', { precision: 18, scale: 2 }).notNull(),
   paymentDate: text('payment_date').notNull(), // YYYY-MM-DD
   paymentMode: text('payment_mode').notNull(), // UPI, NEFT, RTGS, IMPS, Cash, Cheque
