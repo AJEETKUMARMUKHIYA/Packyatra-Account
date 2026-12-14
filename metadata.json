@@ -1,0 +1,6 @@
+{
+  "name": "PackYatra Accounting System",
+  "description": "Production Revenue MIS, GST, TDS, Vendor Payment, and Token Management System for Packyatra Relocation Private Limited.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
