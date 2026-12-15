@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import axios from 'axios';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, logOut, signInWithGoogle } from '../lib/firebase.ts';
 import { api, extractErrorMessage, getSessionToken, setSessionToken } from '../lib/api.ts';
@@ -217,6 +218,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       return true;
     } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 403) {
+        setNeedsAdminSetup(false);
+        return loginWithCredentials(username, password);
+      }
       setSessionToken(null);
       setAuthError(extractErrorMessage(err, 'Failed to create initial Admin account.'));
       return false;

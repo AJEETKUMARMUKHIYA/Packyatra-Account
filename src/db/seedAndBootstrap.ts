@@ -1,4 +1,4 @@
-import { count, eq, isNull } from 'drizzle-orm';
+import { count, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   applicationSettings,
@@ -19,6 +19,7 @@ import {
   type CalculationSettings,
   type ShiftingType,
 } from '../services/calculationService.ts';
+import { hashPassword } from '../services/passwordAuth.ts';
 
 let bootstrapPromise: Promise<void> | null = null;
 
@@ -132,6 +133,61 @@ async function runBootstrap(): Promise<void> {
     const [collision] = await db.select({ id: users.id }).from(users).where(eq(users.username, candidate));
     const finalUsername = collision ? `${candidate}_${u.id}` : candidate;
     await db.update(users).set({ username: finalUsername }).where(eq(users.id, u.id));
+  }
+
+  // 1c. Seed one starter account for each built-in role (Admin, Accountant, Operations, Viewer)
+  const rawSeedPassword =
+    typeof process.env.SEED_DEFAULT_PASSWORD === 'string' &&
+    process.env.SEED_DEFAULT_PASSWORD.length >= 6
+      ? process.env.SEED_DEFAULT_PASSWORD
+      : null;
+
+  const starterRoleAccounts = [
+    { username: 'admin', email: 'admin@packyatra.internal', displayName: 'Workspace Admin', roleName: 'Admin' },
+    { username: 'accountant', email: 'accountant@packyatra.internal', displayName: 'PackYatra Accountant', roleName: 'Accountant' },
+    { username: 'operations', email: 'operations@packyatra.internal', displayName: 'PackYatra Operations', roleName: 'Operations' },
+    { username: 'viewer', email: 'viewer@packyatra.internal', displayName: 'PackYatra Viewer', roleName: 'Viewer' },
+  ];
+
+  const allRolesRows = await db.select().from(roles);
+  const roleByName = new Map(allRolesRows.map((r) => [r.name, r]));
+
+  for (const acct of starterRoleAccounts) {
+    const roleRow = roleByName.get(acct.roleName);
+    if (!roleRow) continue;
+
+    const [existingAcct] = await db
+      .select()
+      .from(users)
+      .where(
+        or(
+          sql`LOWER(${users.username}) = LOWER(${acct.username})`,
+          sql`LOWER(${users.email}) = LOWER(${acct.email})`,
+        ),
+      );
+
+    if (!existingAcct) {
+      await db.insert(users).values({
+        username: acct.username,
+        email: acct.email,
+        displayName: acct.displayName,
+        passwordHash: rawSeedPassword ? hashPassword(rawSeedPassword) : null,
+        roleId: roleRow.id,
+        roleName: roleRow.name,
+        isActive: true,
+        createdBy: 'seed',
+        modifiedBy: 'seed',
+      });
+    } else if (rawSeedPassword && !existingAcct.passwordHash) {
+      await db
+        .update(users)
+        .set({
+          passwordHash: hashPassword(rawSeedPassword),
+          modifiedDate: new Date(),
+          modifiedBy: 'seed',
+        })
+        .where(eq(users.id, existingAcct.id));
+    }
   }
 
   // 2. Seed GST Rates idempotently

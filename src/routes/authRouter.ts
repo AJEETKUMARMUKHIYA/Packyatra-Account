@@ -255,10 +255,13 @@ authRouter.post('/login', async (req, res) => {
 
     const envAdmin = getEnvAdminConfig();
     const envTargetUsername = envAdmin.username || 'admin';
+    const envTargetLocalPart = envTargetUsername.includes('@') ? envTargetUsername.split('@')[0] : envTargetUsername;
     const isEnvAdminTarget =
       envAdmin.configured &&
       (identifier === envTargetUsername ||
-        (existingUser?.roleName === 'Admin' && !envAdmin.username));
+        identifier === envTargetLocalPart ||
+        (existingUser?.roleName === 'Admin' &&
+          (!envAdmin.username || existingUser.email.toLowerCase() === envAdmin.username)));
 
     let authenticatedUser = existingUser;
 
@@ -273,12 +276,15 @@ authRouter.post('/login', async (req, res) => {
       }
       if (!authenticatedUser) {
         const [adminRole] = await db.select().from(roles).where(eq(roles.name, 'Admin'));
-        const cleanUsername = envTargetUsername.replace(/[^a-z0-9._-]/g, '') || 'admin';
+        const cleanUsername = envTargetLocalPart.replace(/[^a-z0-9._-]/g, '') || 'admin';
+        const emailValue = envTargetUsername.includes('@')
+          ? envTargetUsername
+          : `${cleanUsername}@packyatra.internal`;
         const [createdAdmin] = await db
           .insert(users)
           .values({
             username: cleanUsername,
-            email: `${cleanUsername}@packyatra.internal`,
+            email: emailValue,
             displayName: cleanUsername === 'admin' ? 'Administrator' : cleanUsername,
             roleId: adminRole?.id ?? null,
             roleName: 'Admin',

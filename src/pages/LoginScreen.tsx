@@ -29,6 +29,7 @@ export const LoginScreen: React.FC = () => {
     loading,
     needsAdminSetup,
     defaultAdminUsername,
+    refreshRoles,
   } = useAuth();
 
   const [username, setUsername] = useState('');
@@ -38,6 +39,10 @@ export const LoginScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [backdropFailed, setBackdropFailed] = useState(false);
+
+  useEffect(() => {
+    refreshRoles();
+  }, []);
 
   useEffect(() => {
     if (needsAdminSetup && defaultAdminUsername && !prefilled) {

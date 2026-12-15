@@ -51,6 +51,9 @@ export function extractErrorMessage(err: unknown, fallback = 'An unexpected erro
   if (axios.isAxiosError(err)) {
     const msg = err.response?.data?.error || err.response?.data?.message;
     if (typeof msg === 'string' && msg.trim()) return msg;
+    if (err.response?.status === 403) {
+      return 'Access denied (403). Please verify your User ID and password or refresh the page.';
+    }
     return err.message || fallback;
   }
   if (err instanceof Error && err.message) return err.message;
