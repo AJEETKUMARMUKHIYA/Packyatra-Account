@@ -10,13 +10,12 @@ export interface RolePermissions {
   canManageSettingsAndUsers: boolean;
 }
 
-// Read JWT signing secret from environment; fall back to an ephemeral 256-bit runtime secret (never hardcoded).
-const RUNTIME_SESSION_SECRET =
-  (process.env.JWT_SECRET && process.env.JWT_SECRET.trim().length >= 16
-    ? process.env.JWT_SECRET.trim()
-    : null) || crypto.randomBytes(32).toString('hex');
-
+export const SESSION_COOKIE_NAME = 'packyatra_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
+const RUNTIME_COOKIE_SECRET =
+  (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
+    ? process.env.SESSION_SECRET.trim()
+    : null) || crypto.randomBytes(32).toString('hex');
 
 export function hashPassword(password: string): string {
   if (typeof password !== 'string' || password.length < 6) {
@@ -43,69 +42,38 @@ export function verifyPassword(password: string, storedHash: string | null | und
   }
 }
 
-export interface SessionTokenPayload {
-  iss: 'packyatra-auth';
-  sub: string;
-  email: string;
-  role: RoleName;
-  iat: number;
-  exp: number;
-}
-
-function base64UrlEncode(input: Buffer | string): string {
-  return Buffer.from(input).toString('base64url');
-}
-
-function base64UrlDecodeToString(input: string): string {
-  return Buffer.from(input, 'base64url').toString('utf8');
-}
-
-export function signSessionToken(params: {
-  userId: number;
-  email: string;
-  roleName: RoleName;
-}): string {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = base64UrlEncode(
-    JSON.stringify({
-      iss: 'packyatra-auth',
-      sub: String(params.userId),
-      email: params.email,
-      role: params.roleName,
-      iat: now,
-      exp: now + SESSION_TTL_SECONDS,
-    } satisfies SessionTokenPayload),
-  );
-  const signingInput = `${header}.${payload}`;
-  const signature = crypto
-    .createHmac('sha256', RUNTIME_SESSION_SECRET)
-    .update(signingInput)
+export function createSessionCookieValue(userId: number): string {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const payload = Buffer.from(JSON.stringify({ uid: userId, exp }), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', RUNTIME_COOKIE_SECRET)
+    .update(payload)
     .digest('base64url');
-  return `${signingInput}.${signature}`;
+  return `${payload}.${sig}`;
 }
 
-export function verifySessionToken(token: string): SessionTokenPayload | null {
+export function verifySessionCookieValue(rawCookie: string | undefined): { userId: number } | null {
+  if (!rawCookie || !rawCookie.includes('.')) return null;
   try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const [headerB64, payloadB64, sigB64] = parts;
-    if (!headerB64 || !payloadB64 || !sigB64) return null;
+    const [payload, providedSig] = rawCookie.split('.', 2);
+    if (!payload || !providedSig) return null;
 
-    const expectedSig = crypto
-      .createHmac('sha256', RUNTIME_SESSION_SECRET)
-      .update(`${headerB64}.${payloadB64}`)
+    const expectedSigBuf = crypto
+      .createHmac('sha256', RUNTIME_COOKIE_SECRET)
+      .update(payload)
       .digest();
-    const providedSig = Buffer.from(sigB64, 'base64url');
-    if (expectedSig.length !== providedSig.length) return null;
-    if (!crypto.timingSafeEqual(expectedSig, providedSig)) return null;
+    const providedSigBuf = Buffer.from(providedSig, 'base64url');
+    if (expectedSigBuf.length !== providedSigBuf.length) return null;
+    if (!crypto.timingSafeEqual(expectedSigBuf, providedSigBuf)) return null;
 
-    const payload = JSON.parse(base64UrlDecodeToString(payloadB64)) as SessionTokenPayload;
-    if (payload.iss !== 'packyatra-auth') return null;
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      uid?: number;
+      exp?: number;
+    };
     const now = Math.floor(Date.now() / 1000);
-    if (!payload.exp || payload.exp <= now) return null;
-    if (!payload.sub || !payload.email) return null;
-    return payload;
+    if (typeof parsed.uid !== 'number' || !Number.isFinite(parsed.uid)) return null;
+    if (typeof parsed.exp !== 'number' || parsed.exp <= now) return null;
+    return { userId: parsed.uid };
   } catch {
     return null;
   }

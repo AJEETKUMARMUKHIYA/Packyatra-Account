@@ -167,6 +167,21 @@ public class TDSRecord : AuditableEntity
     [Column(TypeName = "decimal(18,2)")] public decimal TDSAmount { get; set; }
     [MaxLength(15)] public string FinancialYear { get; set; } = string.Empty;
     [MaxLength(40)] public string PaymentStatus { get; set; } = "Accrued";
+    public DateOnly? DepositedDate { get; set; }
+    [MaxLength(120)] public string ChallanNumber { get; set; } = string.Empty;
+}
+
+public class GSTRemittance
+{
+    [Key] public int GSTRemittanceId { get; set; }
+    [Required, MaxLength(7)] public string PeriodMonth { get; set; } = string.Empty;
+    [Column(TypeName = "decimal(5,2)")] public decimal GSTPercentage { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal AmountDeposited { get; set; }
+    public DateOnly DepositedDate { get; set; }
+    [MaxLength(120)] public string ChallanReference { get; set; } = string.Empty;
+    [MaxLength(300)] public string Remarks { get; set; } = string.Empty;
+    public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
+    [MaxLength(150)] public string CreatedBy { get; set; } = "system";
 }
 
 public class AuditLog

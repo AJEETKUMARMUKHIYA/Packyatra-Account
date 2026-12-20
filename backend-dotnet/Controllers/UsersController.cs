@@ -9,8 +9,8 @@ using PackYatra.Api.Services;
 namespace PackYatra.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = "Admin")]
+[Route("api/[controller]")]
 public class UsersController : ControllerBase
 {
     private readonly PackYatraDbContext _db;
@@ -35,29 +35,38 @@ public class UsersController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var users = await _db.Users
+        var userList = await _db.Users
             .Include(u => u.Role)
             .OrderBy(u => u.UserId)
-            .Select(u => new UserProfileDto(
-                u.UserId,
-                u.Username,
-                u.Email,
-                u.DisplayName,
-                u.Role != null ? u.Role.Name : "Viewer",
-                u.Role != null
-                    ? new RolePermissionsDto(
-                        u.Role.CanEditBookings,
-                        u.Role.CanDeleteBookings,
-                        u.Role.CanManagePayments,
-                        u.Role.CanManageTax,
-                        u.Role.CanManageSettingsAndUsers)
-                    : new RolePermissionsDto(false, false, false, false, false),
-                u.IsActive,
-                u.LastLoginDate
-            ))
             .ToListAsync(ct);
 
-        var roles = await _db.Roles.OrderBy(r => r.RoleId).ToListAsync(ct);
+        var users = userList.Select(u => new UserProfileDto(
+            u.UserId,
+            u.Username,
+            u.Email,
+            u.DisplayName,
+            u.Role?.Name ?? "Viewer",
+            MapPermissions(u.Role),
+            u.IsActive,
+            u.LastLoginDate,
+            !string.IsNullOrWhiteSpace(u.PasswordHash)
+        )).ToList();
+
+        var roleCounts = userList.GroupBy(u => u.RoleId).ToDictionary(g => g.Key, g => g.Count());
+        var roleRows = await _db.Roles.OrderBy(r => r.RoleId).ToListAsync(ct);
+        var roles = roleRows.Select(r => new RoleDto(
+            r.RoleId,
+            r.Name,
+            r.Description,
+            r.IsSystem,
+            r.CanEditBookings,
+            r.CanDeleteBookings,
+            r.CanManagePayments,
+            r.CanManageTax,
+            r.CanManageSettingsAndUsers,
+            roleCounts.GetValueOrDefault(r.RoleId, 0)
+        )).ToList();
+
         return Ok(new { users, roles });
     }
 

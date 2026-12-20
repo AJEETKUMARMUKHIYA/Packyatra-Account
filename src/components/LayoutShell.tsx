@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Alert,
   AppBar,
   Box,
   Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   Drawer,
   IconButton,
@@ -11,14 +17,16 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Menu,
-  MenuItem,
+  TextField,
   Toolbar,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
+import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
@@ -32,21 +40,9 @@ import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
-import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
-import LogoutIcon from '@mui/icons-material/Logout';
-import {
-  Alert,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-} from '@mui/material';
-import { api, extractErrorMessage } from '../lib/api.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
+import { api, extractErrorMessage } from '../lib/api.ts';
 
 const DRAWER_WIDTH = 256;
 
@@ -56,7 +52,6 @@ interface NavGroup {
     to: string;
     label: string;
     icon: React.ReactNode;
-    adminOnly?: boolean;
   }>;
 }
 
@@ -95,8 +90,8 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Administration',
     items: [
-      { to: '/users', label: 'User Management', icon: <GroupOutlinedIcon fontSize="small" />, adminOnly: true },
-      { to: '/settings', label: 'Application Settings', icon: <SettingsOutlinedIcon fontSize="small" />, adminOnly: true },
+      { to: '/users', label: 'User Management', icon: <GroupOutlinedIcon fontSize="small" /> },
+      { to: '/settings', label: 'Application Settings', icon: <SettingsOutlinedIcon fontSize="small" /> },
     ],
   },
 ];
@@ -121,44 +116,53 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [pwdOpen, setPwdOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [pwdError, setPwdError] = useState<string | null>(null);
-  const [pwdSaving, setPwdSaving] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOutUser, refreshProfile, canManageSettingsAndUsers } = useAuth();
+  const { profile, signOutUser } = useAuth();
   const { showToast } = useToast();
+
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const currentTitle = PAGE_TITLES[location.pathname] || 'PackYatra Accounting System';
 
   const handleLogout = async () => {
-    setAnchorEl(null);
-    setMobileOpen(false);
     await signOutUser();
     navigate('/login', { replace: true });
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPwdError(null);
-    setPwdSaving(true);
+    setPasswordError(null);
+
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+
+    setSavingPassword(true);
     try {
       await api.post('/auth/change-password', {
-        currentPassword: profile?.hasPassword ? currentPassword : undefined,
+        currentPassword,
         newPassword,
       });
-      showToast('Login password updated successfully.', 'success');
-      setPwdOpen(false);
+      showToast('Password updated successfully.', 'success');
+      setPasswordDialogOpen(false);
       setCurrentPassword('');
       setNewPassword('');
-      await refreshProfile();
+      setConfirmPassword('');
     } catch (err) {
-      setPwdError(extractErrorMessage(err, 'Failed to update password.'));
+      setPasswordError(extractErrorMessage(err, 'Failed to update password.'));
     } finally {
-      setPwdSaving(false);
+      setSavingPassword(false);
     }
   };
 
@@ -177,109 +181,102 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
       </Box>
 
       <Box sx={{ flex: 1, overflowY: 'auto', py: 1.5, px: 1.25 }}>
-        {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter(
-            (item) => !item.adminOnly || canManageSettingsAndUsers,
-          );
-          if (visibleItems.length === 0) return null;
-          return (
-            <Box key={group.label} sx={{ mb: 1.75 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  px: 1.5,
-                  py: 0.5,
-                  display: 'block',
-                  color: '#64748B',
-                  fontWeight: 600,
-                  fontSize: '0.7rem',
-                }}
-              >
-                {group.label}
-              </Typography>
-              <List disablePadding>
-                {visibleItems.map((item) => {
-                  const active = location.pathname === item.to;
-                  return (
-                    <ListItemButton
-                      key={item.to}
-                      component={NavLink}
-                      to={item.to}
-                      onClick={() => setMobileOpen(false)}
+        {NAV_GROUPS.map((group) => (
+          <Box key={group.label} sx={{ mb: 1.75 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                px: 1.5,
+                py: 0.5,
+                display: 'block',
+                color: '#64748B',
+                fontWeight: 600,
+                fontSize: '0.7rem',
+              }}
+            >
+              {group.label}
+            </Typography>
+            <List disablePadding>
+              {group.items.map((item) => {
+                const active = location.pathname === item.to;
+                return (
+                  <ListItemButton
+                    key={item.to}
+                    component={NavLink}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    sx={{
+                      borderRadius: 1.5,
+                      mb: 0.25,
+                      py: 0.8,
+                      px: 1.5,
+                      color: active ? '#1D4ED8' : '#334155',
+                      bgcolor: active ? '#EFF6FF' : 'transparent',
+                      '&:hover': {
+                        bgcolor: active ? '#EFF6FF' : '#F8FAFC',
+                      },
+                    }}
+                  >
+                    <ListItemIcon
                       sx={{
-                        borderRadius: 1.5,
-                        mb: 0.25,
-                        py: 0.8,
-                        px: 1.5,
-                        color: active ? '#1D4ED8' : '#334155',
-                        bgcolor: active ? '#EFF6FF' : 'transparent',
-                        '&:hover': {
-                          bgcolor: active ? '#EFF6FF' : '#F8FAFC',
-                        },
+                        minWidth: 32,
+                        color: active ? '#1D4ED8' : '#64748B',
                       }}
                     >
-                      <ListItemIcon
-                        sx={{
-                          minWidth: 32,
-                          color: active ? '#1D4ED8' : '#64748B',
-                        }}
-                      >
-                        {item.icon}
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={item.label}
-                        slotProps={{
-                          primary: {
-                            noWrap: true,
-                            sx: {
-                              fontSize: '0.84rem',
-                              fontWeight: active ? 600 : 500,
-                            },
+                      {item.icon}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={item.label}
+                      slotProps={{
+                        primary: {
+                          noWrap: true,
+                          sx: {
+                            fontSize: '0.84rem',
+                            fontWeight: active ? 600 : 500,
                           },
-                        }}
-                      />
-                    </ListItemButton>
-                  );
-                })}
-              </List>
-            </Box>
-          );
-        })}
+                        },
+                      }}
+                    />
+                  </ListItemButton>
+                );
+              })}
+            </List>
+          </Box>
+        ))}
       </Box>
 
       <Divider />
-      <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#F8FAFC', display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" noWrap sx={{ color: '#0F172A', display: 'block', fontWeight: 600 }}>
-            {profile?.displayName}
-          </Typography>
-          <Typography variant="caption" noWrap sx={{ color: '#64748B', display: 'block' }}>
-            Role: {profile?.roleName}
-          </Typography>
+      <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#F8FAFC' }}>
+        <Typography variant="caption" noWrap sx={{ color: '#0F172A', display: 'block', fontWeight: 600 }}>
+          {profile?.displayName || profile?.username || 'Signed In'}
+        </Typography>
+        <Typography variant="caption" noWrap sx={{ color: '#64748B', display: 'block', mb: 1 }}>
+          Role: {profile?.roleName || 'Viewer'}
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<KeyOutlinedIcon fontSize="small" />}
+            onClick={() => {
+              setPasswordError(null);
+              setPasswordDialogOpen(true);
+            }}
+            sx={{ flex: 1, fontSize: '0.72rem', py: 0.4 }}
+          >
+            Password
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<LogoutOutlinedIcon fontSize="small" />}
+            onClick={handleLogout}
+            sx={{ flex: 1, fontSize: '0.72rem', py: 0.4 }}
+          >
+            Logout
+          </Button>
         </Box>
-        <Button
-          fullWidth
-          size="small"
-          variant="outlined"
-          color="error"
-          startIcon={<LogoutIcon fontSize="small" />}
-          onClick={handleLogout}
-          sx={{
-            justifyContent: 'center',
-            borderColor: '#FECACA',
-            bgcolor: '#FFFFFF',
-            color: '#DC2626',
-            fontWeight: 600,
-            fontSize: '0.8rem',
-            py: 0.6,
-            '&:hover': {
-              borderColor: '#FCA5A5',
-              bgcolor: '#FEF2F2',
-            },
-          }}
-        >
-          Logout
-        </Button>
       </Box>
     </Box>
   );
@@ -353,89 +350,42 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0 }}>
-              <Button
-                onClick={(e) => setAnchorEl(e.currentTarget)}
-                endIcon={<KeyboardArrowDownIcon />}
-                sx={{
-                  color: '#0F172A',
-                  border: '1px solid #E2E8F0',
-                  bgcolor: '#F8FAFC',
-                  px: 1.75,
-                  py: 0.75,
-                  fontSize: '0.82rem',
-                }}
-              >
-                {profile?.displayName || profile?.username} · {profile?.roleName}
-              </Button>
+              {profile && (
+                <Chip
+                  size="small"
+                  label={`${profile.username} · ${profile.roleName}`}
+                  sx={{
+                    display: { xs: 'none', sm: 'inline-flex' },
+                    bgcolor: '#EFF6FF',
+                    color: '#1D4ED8',
+                    fontWeight: 600,
+                    borderRadius: 1.25,
+                  }}
+                />
+              )}
+              <Tooltip title="Change Password">
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    setPasswordError(null);
+                    setPasswordDialogOpen(true);
+                  }}
+                  aria-label="Change Password"
+                  sx={{ color: '#475569' }}
+                >
+                  <KeyOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
               <Button
                 size="small"
                 variant="outlined"
                 color="error"
-                startIcon={<LogoutIcon fontSize="small" />}
+                startIcon={<LogoutOutlinedIcon fontSize="small" />}
                 onClick={handleLogout}
-                sx={{
-                  display: { xs: 'none', sm: 'inline-flex' },
-                  borderColor: '#FECACA',
-                  color: '#DC2626',
-                  px: 1.5,
-                  py: 0.7,
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  '&:hover': {
-                    borderColor: '#FCA5A5',
-                    bgcolor: '#FEF2F2',
-                  },
-                }}
+                sx={{ fontWeight: 600, borderRadius: 1.25 }}
               >
                 Logout
               </Button>
-              <Menu
-                anchorEl={anchorEl}
-                open={Boolean(anchorEl)}
-                onClose={() => setAnchorEl(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              >
-                <Box sx={{ px: 2, py: 1 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {profile?.displayName}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    @{profile?.username || profile?.email}
-                  </Typography>
-                </Box>
-                <Divider />
-                <MenuItem
-                  onClick={() => {
-                    setAnchorEl(null);
-                    setPwdError(null);
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setPwdOpen(true);
-                  }}
-                  sx={{ fontSize: '0.85rem', gap: 1 }}
-                >
-                  <KeyOutlinedIcon fontSize="small" />
-                  {profile?.hasPassword ? 'Change Password' : 'Set Login Password'}
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    setAnchorEl(null);
-                    navigate('/login');
-                  }}
-                  sx={{ fontSize: '0.85rem', gap: 1 }}
-                >
-                  <LoginOutlinedIcon fontSize="small" />
-                  Login Page / Switch Role
-                </MenuItem>
-                <MenuItem
-                  onClick={handleLogout}
-                  sx={{ color: '#DC2626', fontSize: '0.85rem', gap: 1 }}
-                >
-                  <LogoutIcon fontSize="small" />
-                  Logout
-                </MenuItem>
-              </Menu>
             </Box>
           </Toolbar>
         </AppBar>
@@ -445,43 +395,47 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
         </Box>
       </Box>
 
-      <Dialog open={pwdOpen} onClose={() => setPwdOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>
-          {profile?.hasPassword ? 'Change Login Password' : 'Set Login Password'}
-        </DialogTitle>
-        <form onSubmit={handleChangePassword}>
-          <DialogContent dividers>
-            {pwdError && <Alert severity="error" sx={{ mb: 2 }}>{pwdError}</Alert>}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {profile?.hasPassword && (
-                <TextField
-                  label="Current Password"
-                  type="password"
-                  size="small"
-                  fullWidth
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                />
-              )}
-              <TextField
-                label="New Password (min 6 chars)"
-                type="password"
-                size="small"
-                fullWidth
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-            </Box>
+      <Dialog open={passwordDialogOpen} onClose={() => setPasswordDialogOpen(false)} maxWidth="xs" fullWidth>
+        <Box component="form" onSubmit={handleChangePassword}>
+          <DialogTitle>Change Login Password</DialogTitle>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            {passwordError && <Alert severity="error">{passwordError}</Alert>}
+            <TextField
+              label="Current Password"
+              type="password"
+              size="small"
+              fullWidth
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+            <TextField
+              label="New Password"
+              type="password"
+              size="small"
+              fullWidth
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <TextField
+              label="Confirm New Password"
+              type="password"
+              size="small"
+              fullWidth
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
           </DialogContent>
-          <DialogActions sx={{ px: 3, py: 2 }}>
-            <Button onClick={() => setPwdOpen(false)} color="inherit">Cancel</Button>
-            <Button type="submit" variant="contained" disabled={pwdSaving}>
-              {pwdSaving ? 'Updating...' : 'Save Password'}
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setPasswordDialogOpen(false)} disabled={savingPassword}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="contained" disabled={savingPassword}>
+              {savingPassword ? 'Updating...' : 'Update Password'}
             </Button>
           </DialogActions>
-        </form>
+        </Box>
       </Dialog>
     </Box>
   );

@@ -12,9 +12,45 @@ import {
   type RoleName,
   type RolePermissions,
 } from '../middleware/auth.ts';
-import { hashPassword, signSessionToken, verifyPassword } from '../services/passwordAuth.ts';
+import type { Request } from 'express';
+import {
+  createSessionCookieValue,
+  hashPassword,
+  SESSION_COOKIE_NAME,
+  verifyPassword,
+  verifySessionCookieValue,
+} from '../services/passwordAuth.ts';
 
 export const authRouter = Router();
+
+function parseCookieValue(cookieHeader: string | undefined, name: string): string | undefined {
+  if (!cookieHeader) return undefined;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      const val = part.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+  return undefined;
+}
+
+function getSessionCookieOptions(req: Request) {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  return {
+    httpOnly: true,
+    path: '/',
+    maxAge: 8 * 60 * 60 * 1000,
+    sameSite: (isHttps ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isHttps,
+  };
+}
 
 export function toSafeUser(u: typeof users.$inferSelect, permissions?: RolePermissions) {
   const roleName = (u.roleName as RoleName) || 'Viewer';
@@ -53,8 +89,8 @@ function getEnvAdminConfig() {
   };
 }
 
-// GET /api/auth/setup-status (public)
-authRouter.get('/setup-status', async (_req, res) => {
+// GET /api/auth/setup-status (public; also resolves optional active session without 401)
+authRouter.get('/setup-status', async (req, res) => {
   try {
     await ensureBootstrapped();
     const envAdmin = getEnvAdminConfig();
@@ -79,10 +115,23 @@ authRouter.get('/setup-status', async (_req, res) => {
       defaultUsername = envAdmin.username || firstAdmin?.username || firstAdmin?.email.split('@')[0] || 'admin';
     }
     const allRoles = await db.select().from(roles).orderBy(asc(roles.id));
+
+    let currentUser: ReturnType<typeof toSafeUser> | null = null;
+    const sessionCookie = parseCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
+    const session = verifySessionCookieValue(sessionCookie);
+    if (session) {
+      const [dbUser] = await db.select().from(users).where(eq(users.id, session.userId));
+      if (dbUser && dbUser.isActive) {
+        const permissions = await resolvePermissionsForRole((dbUser.roleName as RoleName) || 'Viewer');
+        currentUser = toSafeUser(dbUser, permissions);
+      }
+    }
+
     res.json({
       needsAdminSetup,
       defaultUsername,
       roles: allRoles,
+      user: currentUser,
     });
   } catch (error) {
     console.error('Error checking auth setup status:', error);
@@ -195,12 +244,6 @@ authRouter.post('/setup-admin', async (req, res) => {
       return;
     }
 
-    const token = signSessionToken({
-      userId: createdOrUpdated.id,
-      email: createdOrUpdated.email,
-      roleName: 'Admin',
-    });
-
     await logAudit({
       entityType: 'Auth',
       entityId: createdOrUpdated.id,
@@ -211,8 +254,12 @@ authRouter.post('/setup-admin', async (req, res) => {
     });
 
     const permissions = await resolvePermissionsForRole('Admin');
+    res.cookie(
+      SESSION_COOKIE_NAME,
+      createSessionCookieValue(createdOrUpdated.id),
+      getSessionCookieOptions(req),
+    );
     res.status(201).json({
-      token,
       user: toSafeUser(createdOrUpdated, permissions),
     });
   } catch (error) {
@@ -329,11 +376,6 @@ authRouter.post('/login', async (req, res) => {
 
     const roleName = (updated.roleName as RoleName) || 'Viewer';
     const permissions = await resolvePermissionsForRole(roleName);
-    const token = signSessionToken({
-      userId: updated.id,
-      email: updated.email,
-      roleName,
-    });
 
     await logAudit({
       entityType: 'Auth',
@@ -344,14 +386,24 @@ authRouter.post('/login', async (req, res) => {
       details: `Signed in as ${updated.username || updated.email} (${roleName})`,
     });
 
+    res.cookie(
+      SESSION_COOKIE_NAME,
+      createSessionCookieValue(updated.id),
+      getSessionCookieOptions(req),
+    );
     res.json({
-      token,
       user: toSafeUser(updated, permissions),
     });
   } catch (error) {
     console.error('Error during login:', error);
     res.status(500).json({ error: 'Authentication service error.' });
   }
+});
+
+// POST /api/auth/logout (clear session cookie)
+authRouter.post('/logout', (req, res) => {
+  res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions(req));
+  res.json({ message: 'Signed out successfully.' });
 });
 
 // GET /api/auth/me (authenticated)

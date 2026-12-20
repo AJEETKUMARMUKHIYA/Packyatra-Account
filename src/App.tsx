@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Box, CircularProgress, CssBaseline, ThemeProvider, Typography } from '@mui/material';
 import { packYatraTheme } from './theme/theme.ts';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
@@ -23,27 +23,42 @@ import { SettingsPage } from './pages/SettingsPage.tsx';
 
 const AppRoutes: React.FC = () => {
   const { profile, loading } = useAuth();
-  const location = useLocation();
 
   if (loading) {
     return (
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+      <Box
+        sx={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 1.5,
+          bgcolor: '#F8FAFC',
+        }}
+      >
         <CircularProgress size={32} />
-        <Typography variant="body2" color="text.secondary">
-          Loading PackYatra Accounting System...
+        <Typography variant="body2" sx={{ color: '#475569' }}>
+          Loading PackYatra Accounting workspace...
         </Typography>
       </Box>
     );
   }
 
-  if (!profile || location.pathname === '/login') {
-    return <LoginScreen />;
+  if (!profile) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginScreen />} />
+        <Route path="*" element={<LoginScreen />} />
+      </Routes>
+    );
   }
 
   return (
     <LayoutShell>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/revenue-mis" element={<RevenueMisPage />} />
         <Route path="/bookings" element={<BookingManagementPage />} />
         <Route path="/token-payments" element={<TokenPaymentsPage />} />

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace PackYatra.Api.DTOs;
 
 public record CalculationPreviewRequest(
@@ -11,22 +13,33 @@ public record CalculationResultDto(
     decimal BaseAmount,
     decimal GSTPercentage,
     decimal GSTAmount,
-    decimal TotalWithGST,
+    [property: JsonPropertyName("totalWithGst")] decimal TotalWithGST,
     string ShiftingType,
     decimal LocalShifting85,
-    decimal LocalTDS1,
+    [property: JsonPropertyName("localTds1")] decimal LocalTDS1,
     decimal LocalNetPayable,
     decimal LineShifting80,
-    decimal LineTDS1,
+    [property: JsonPropertyName("lineTds1")] decimal LineTDS1,
     decimal LineNetPayable,
     decimal PackyatraRevenue15,
     decimal PackyatraRevenue20,
     decimal GrossVendorShare,
-    decimal TDSPercentage,
-    decimal TDSAmount,
+    [property: JsonPropertyName("tdsPercentage")] decimal TDSPercentage,
+    [property: JsonPropertyName("tdsAmount")] decimal TDSAmount,
     decimal NetVendorPayable,
     decimal PackyatraRevenue,
     string FinancialYear
+);
+
+public record UpdateSettingsRequest(
+    string? CompanyName,
+    decimal LocalVendorSharePct,
+    decimal LocalTdsPct,
+    decimal LocalPackyatraPct,
+    decimal LineVendorSharePct,
+    decimal LineTdsPct,
+    decimal LinePackyatraPct,
+    string? GstRates
 );
 
 public record CreateBookingRequest(
@@ -41,11 +54,51 @@ public record CreateBookingRequest(
     string? Remarks
 );
 
+public record ImportBookingRowRequest(
+    int? RowNumber,
+    string? CustomerName,
+    string? ShiftingDate,
+    string? ShiftingFrom,
+    string? ShiftingTo,
+    object? GstPercentage,
+    string? ShiftingType,
+    object? TotalAmount,
+    string? VendorName,
+    string? Remarks
+);
+
+public record ImportBookingsRequest(
+    List<ImportBookingRowRequest>? Rows,
+    bool AutoCreateVendors = false
+);
+
+public record CreateVendorRequest(
+    string VendorName,
+    string? ContactPerson,
+    string? MobileNumber,
+    string? EmailAddress,
+    string? Address,
+    string? GSTNumber,
+    string? PANNumber,
+    string? BankAccountDetails,
+    string? IFSCCode,
+    string? VendorType,
+    string? Status
+);
+
 public record CreateTokenPaymentRequest(
     int BookingId,
     decimal ActualAmountReceived,
     DateOnly PaymentDate,
     string PaymentMode,
+    string? TransactionReference,
+    string? Remarks
+);
+
+public record UpdateTokenPaymentRequest(
+    decimal? ActualAmountReceived,
+    DateOnly? PaymentDate,
+    string? PaymentMode,
     string? TransactionReference,
     string? Remarks
 );
@@ -57,6 +110,30 @@ public record CreateVendorPaymentRequest(
     string PaymentMode,
     string? TransactionReference,
     bool IsAuthorizedAdjustment,
+    string? Remarks
+);
+
+public record UpdateVendorPaymentRequest(
+    decimal? AmountPaid,
+    DateOnly? PaymentDate,
+    string? PaymentMode,
+    string? TransactionReference,
+    bool? IsAuthorizedAdjustment,
+    string? Remarks
+);
+
+public record UpdateTdsRequest(
+    string? PaymentStatus,
+    string? DepositedDate,
+    string? ChallanNumber
+);
+
+public record CreateGstRemittanceRequest(
+    string PeriodMonth,
+    decimal GstPercentage,
+    decimal AmountDeposited,
+    DateOnly DepositedDate,
+    string? ChallanReference,
     string? Remarks
 );
 
@@ -87,7 +164,7 @@ public record RolePermissionsDto(
 );
 
 public record RoleDto(
-    int RoleId,
+    [property: JsonPropertyName("id")] int RoleId,
     string Name,
     string Description,
     bool IsSystem,
@@ -120,19 +197,18 @@ public record UpdateRoleRequest(
 );
 
 public record UserProfileDto(
-    int UserId,
+    [property: JsonPropertyName("id")] int UserId,
     string Username,
     string Email,
     string DisplayName,
     string RoleName,
     RolePermissionsDto Permissions,
     bool IsActive,
-    DateTime? LastLoginDate
+    DateTime? LastLoginDate,
+    bool HasPassword = true
 );
 
 public record LoginResponse(
-    string Token,
-    DateTime ExpiresAtUtc,
     UserProfileDto User
 );
 
@@ -151,4 +227,3 @@ public record UpdateUserRequest(
     bool? IsActive,
     string? Password
 );
-

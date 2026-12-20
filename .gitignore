@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+.vs/
+*.user
+backend-dotnet/bin/
+backend-dotnet/obj/
+backend-dotnet/publish/

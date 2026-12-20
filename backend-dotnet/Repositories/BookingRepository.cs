@@ -11,6 +11,7 @@ public interface IBookingRepository
     Task<IReadOnlyList<Booking>> GetAllAsync(CancellationToken ct = default);
     Task<Booking?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Booking> CreateWithFinancialsAsync(CreateBookingRequest request, string actorEmail, CancellationToken ct = default);
+    Task<Booking?> UpdateWithFinancialsAsync(int id, CreateBookingRequest request, string actorEmail, CancellationToken ct = default);
     Task<bool> SoftDeleteAsync(int id, string actorEmail, CancellationToken ct = default);
 }
 
@@ -42,16 +43,28 @@ public class BookingRepository : IBookingRepository
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
+        var settings = await _calc.LoadSettingsAsync(_db, ct);
         var res = _calc.Calculate(new CalculationPreviewRequest(
-            req.TotalAmount, req.GSTPercentage, req.ShiftingType, req.ShiftingDate));
+            req.TotalAmount, req.GSTPercentage, req.ShiftingType, req.ShiftingDate), settings);
 
         var maxSerial = await _db.Bookings.IgnoreQueryFilters().MaxAsync(b => (int?)b.SerialNo, ct) ?? 0;
         var nextSerial = maxSerial + 1;
+
+        var customer = new Customer
+        {
+            Name = req.CustomerName.Trim(),
+            City = req.ShiftingFrom.Trim(),
+            CreatedBy = actorEmail,
+            ModifiedBy = actorEmail
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync(ct);
 
         var booking = new Booking
         {
             SerialNo = nextSerial,
             BookingNumber = $"PY-{DateTime.UtcNow.Year}-{nextSerial:D4}",
+            CustomerId = customer.CustomerId,
             CustomerName = req.CustomerName.Trim(),
             ShiftingDate = req.ShiftingDate,
             ShiftingFrom = req.ShiftingFrom.Trim(),
@@ -99,6 +112,72 @@ public class BookingRepository : IBookingRepository
             CreatedBy = actorEmail,
             ModifiedBy = actorEmail
         });
+
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return booking;
+    }
+
+    public async Task<Booking?> UpdateWithFinancialsAsync(int id, CreateBookingRequest req, string actorEmail, CancellationToken ct = default)
+    {
+        var booking = await _db.Bookings
+            .Include(b => b.Financials)
+            .FirstOrDefaultAsync(b => b.BookingId == id, ct);
+        if (booking is null) return null;
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        var settings = await _calc.LoadSettingsAsync(_db, ct);
+        var res = _calc.Calculate(new CalculationPreviewRequest(
+            req.TotalAmount, req.GSTPercentage, req.ShiftingType, req.ShiftingDate), settings);
+
+        booking.CustomerName = req.CustomerName.Trim();
+        booking.ShiftingDate = req.ShiftingDate;
+        booking.ShiftingFrom = req.ShiftingFrom.Trim();
+        booking.ShiftingTo = req.ShiftingTo.Trim();
+        booking.GSTPercentage = res.GSTPercentage;
+        booking.ShiftingType = res.ShiftingType;
+        booking.TotalAmount = res.BaseAmount;
+        booking.GSTAmount = res.GSTAmount;
+        booking.TotalWithGST = res.TotalWithGST;
+        booking.VendorId = req.VendorId;
+        booking.Remarks = req.Remarks ?? string.Empty;
+        booking.ModifiedDate = DateTime.UtcNow;
+        booking.ModifiedBy = actorEmail;
+
+        if (booking.Financials is null)
+        {
+            booking.Financials = new BookingFinancial { BookingId = booking.BookingId, CreatedBy = actorEmail };
+            _db.BookingFinancials.Add(booking.Financials);
+        }
+
+        booking.Financials.LocalShifting85 = res.LocalShifting85;
+        booking.Financials.LocalTDS1 = res.LocalTDS1;
+        booking.Financials.LocalNetPayable = res.LocalNetPayable;
+        booking.Financials.LineShifting80 = res.LineShifting80;
+        booking.Financials.LineTDS1 = res.LineTDS1;
+        booking.Financials.LineNetPayable = res.LineNetPayable;
+        booking.Financials.PackyatraRevenue15 = res.PackyatraRevenue15;
+        booking.Financials.PackyatraRevenue20 = res.PackyatraRevenue20;
+        booking.Financials.GrossVendorShare = res.GrossVendorShare;
+        booking.Financials.TDSAmount = res.TDSAmount;
+        booking.Financials.NetVendorPayable = res.NetVendorPayable;
+        booking.Financials.PackyatraRevenue = res.PackyatraRevenue;
+        booking.Financials.ModifiedDate = DateTime.UtcNow;
+        booking.Financials.ModifiedBy = actorEmail;
+
+        var tds = await _db.TDSRecords.FirstOrDefaultAsync(t => t.BookingId == booking.BookingId, ct);
+        if (tds is not null)
+        {
+            tds.VendorId = booking.VendorId;
+            tds.ShiftingType = booking.ShiftingType;
+            tds.GrossVendorShare = res.GrossVendorShare;
+            tds.TDSPercentage = res.TDSPercentage;
+            tds.TDSAmount = res.TDSAmount;
+            tds.FinancialYear = res.FinancialYear;
+            tds.ModifiedDate = DateTime.UtcNow;
+            tds.ModifiedBy = actorEmail;
+        }
 
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

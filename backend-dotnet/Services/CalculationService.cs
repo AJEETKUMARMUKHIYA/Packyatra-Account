@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using PackYatra.Api.Data;
 using PackYatra.Api.DTOs;
 
 namespace PackYatra.Api.Services;
@@ -5,6 +7,7 @@ namespace PackYatra.Api.Services;
 public interface ICalculationService
 {
     CalculationResultDto Calculate(CalculationPreviewRequest request, CalculationSettingsConfig? settings = null);
+    Task<CalculationSettingsConfig> LoadSettingsAsync(PackYatraDbContext db, CancellationToken ct = default);
 }
 
 public class CalculationSettingsConfig
@@ -21,6 +24,32 @@ public class CalculationSettingsConfig
 public class CalculationService : ICalculationService
 {
     private static decimal Round2(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    public async Task<CalculationSettingsConfig> LoadSettingsAsync(PackYatraDbContext db, CancellationToken ct = default)
+    {
+        var rows = await db.ApplicationSettings.ToListAsync(ct);
+        var map = rows.ToDictionary(r => r.SettingKey, r => r.SettingValue);
+        decimal ParsePct(string key, decimal fallback) =>
+            map.TryGetValue(key, out var raw) && decimal.TryParse(raw, out var val) ? val : fallback;
+
+        var gstRates = map.TryGetValue("GST_RATES", out var gstRaw)
+            ? gstRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => decimal.TryParse(s, out var v) ? v : -1m)
+                .Where(v => v >= 0m)
+                .ToArray()
+            : [0m, 10m, 18m];
+
+        return new CalculationSettingsConfig
+        {
+            LocalVendorSharePct = ParsePct("LOCAL_VENDOR_SHARE_PCT", 85m),
+            LocalTdsPct = ParsePct("LOCAL_TDS_PCT", 1m),
+            LocalPackyatraPct = ParsePct("LOCAL_PACKYATRA_PCT", 15m),
+            LineVendorSharePct = ParsePct("LINE_VENDOR_SHARE_PCT", 80m),
+            LineTdsPct = ParsePct("LINE_TDS_PCT", 1m),
+            LinePackyatraPct = ParsePct("LINE_PACKYATRA_PCT", 20m),
+            AllowedGstRates = gstRates.Length > 0 ? gstRates : [0m, 10m, 18m]
+        };
+    }
 
     public CalculationResultDto Calculate(CalculationPreviewRequest request, CalculationSettingsConfig? settings = null)
     {

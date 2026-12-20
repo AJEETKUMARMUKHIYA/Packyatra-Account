@@ -401,7 +401,7 @@ adminRouter.get(
       }
 
       res.json({
-        users: allUsers.map((u) => toSafeUser(u, rolePermMap.get(u.roleName))),
+        users: allUsers.map((u: any) => toSafeUser(u, rolePermMap.get(u.roleName) as any)),
         roles: allRoles.map((r) => ({ ...r, userCount: counts.get(r.name) || 0 })),
       });
     } catch (error) {

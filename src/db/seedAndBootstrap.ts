@@ -33,12 +33,12 @@ export async function getCalculationSettingsFromDb(): Promise<CalculationSetting
     return Number.isFinite(num) ? num : fallback;
   };
 
-  const gstRaw = map.get('GST_RATES');
+  const gstRaw = map.get('GST_RATES') as string | undefined;
   const allowedGstRates = gstRaw
     ? gstRaw
         .split(',')
-        .map((v) => Number(v.trim()))
-        .filter((v) => Number.isFinite(v) && v >= 0)
+        .map((v: any) => Number(v.trim()))
+        .filter((v: any) => Number.isFinite(v) && v >= 0)
     : DEFAULT_CALCULATION_SETTINGS.allowedGstRates;
 
   return {
@@ -149,8 +149,8 @@ async function runBootstrap(): Promise<void> {
     { username: 'viewer', email: 'viewer@packyatra.internal', displayName: 'PackYatra Viewer', roleName: 'Viewer' },
   ];
 
-  const allRolesRows = await db.select().from(roles);
-  const roleByName = new Map(allRolesRows.map((r) => [r.name, r]));
+  const allRolesRows = (await db.select().from(roles)) as any[];
+  const roleByName = new Map(allRolesRows.map((r: any) => [r.name, r]));
 
   for (const acct of starterRoleAccounts) {
     const roleRow = roleByName.get(acct.roleName);
@@ -367,10 +367,10 @@ async function runBootstrap(): Promise<void> {
 
     for (let idx = 0; idx < seedBookings.length; idx++) {
       const item = seedBookings[idx];
-      const vendor = vendorMap.get(item.vendorName);
+      const vendor = vendorMap.get(item.vendorName) as any;
       if (!vendor) continue;
 
-      const [cust] = await db
+      const [cust] = (await db
         .insert(customers)
         .values({
           name: item.customerName,
@@ -378,7 +378,7 @@ async function runBootstrap(): Promise<void> {
           createdBy: 'system',
           modifiedBy: 'system',
         })
-        .returning();
+        .returning()) as any[];
 
       const calc = calculateBookingFinancials(
         {
@@ -393,12 +393,12 @@ async function runBootstrap(): Promise<void> {
       const serialNo = idx + 1;
       const bookingNumber = `PY-${new Date().getFullYear()}-${String(serialNo).padStart(4, '0')}`;
 
-      const [createdBooking] = await db
+      const [createdBooking] = (await db
         .insert(bookings)
         .values({
           serialNo,
           bookingNumber,
-          customerId: cust.id,
+          customerId: cust?.id,
           customerName: item.customerName,
           shiftingDate: item.shiftingDate,
           shiftingFrom: item.shiftingFrom,
@@ -408,14 +408,14 @@ async function runBootstrap(): Promise<void> {
           totalAmount: calc.baseAmount.toFixed(2),
           gstAmount: calc.gstAmount.toFixed(2),
           totalWithGst: calc.totalWithGst.toFixed(2),
-          vendorId: vendor.id,
-          vendorName: vendor.vendorName,
+          vendorId: vendor?.id,
+          vendorName: vendor?.vendorName,
           remarks: item.remarks,
           isDeleted: false,
           createdBy: 'system',
           modifiedBy: 'system',
         })
-        .returning();
+        .returning()) as any[];
 
       await db.insert(bookingFinancials).values({
         bookingId: createdBooking.id,

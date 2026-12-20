@@ -1,37 +1,45 @@
 import axios from 'axios';
-import { auth } from './firebase.ts';
 
-// Keep custom Bearer session tokens strictly in JS memory (never in localStorage or sessionStorage).
-let memorySessionToken: string | null = null;
-
-export function setSessionToken(token: string | null): void {
-  memorySessionToken = token;
+declare global {
+  interface Window {
+    __APP_CONFIG__?: {
+      API_URL?: string;
+    };
+  }
 }
 
-export function getSessionToken(): string | null {
-  return memorySessionToken;
+function resolveApiBaseUrl(): string {
+  const runtimeUrl = typeof window !== 'undefined' ? window.__APP_CONFIG__?.API_URL : undefined;
+  const configured = (
+    runtimeUrl ||
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_BACKEND_URL ||
+    ''
+  ).trim();
+  if (!configured) return '/api';
+
+  const trimmed = configured.length > 1 ? configured.replace(/\/+$/, '') : configured;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.pathname === '' || parsed.pathname === '/') {
+        return `${trimmed}/api`;
+      }
+    } catch {
+      // Fall back to trimmed value if URL parsing fails
+    }
+  }
+  return trimmed;
 }
+
+const apiBaseUrl = resolveApiBaseUrl();
 
 export const api = axios.create({
-  baseURL: '/api',
+  baseURL: apiBaseUrl,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
-});
-
-api.interceptors.request.use(async (config) => {
-  if (memorySessionToken) {
-    config.headers.Authorization = `Bearer ${memorySessionToken}`;
-    return config;
-  }
-
-  await auth.authStateReady();
-  const user = auth.currentUser;
-  if (user) {
-    const token = await user.getIdToken();
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
 });
 
 api.interceptors.response.use(
@@ -52,7 +60,13 @@ export function extractErrorMessage(err: unknown, fallback = 'An unexpected erro
     const msg = err.response?.data?.error || err.response?.data?.message;
     if (typeof msg === 'string' && msg.trim()) return msg;
     if (err.response?.status === 403) {
-      return 'Access denied (403). Please verify your User ID and password or refresh the page.';
+      return 'Access denied (403).';
+    }
+    if (!err.response) {
+      const isLocalTarget = /localhost|127\.0\.0\.1/i.test(apiBaseUrl);
+      return isLocalTarget
+        ? `Unable to reach the backend API (${apiBaseUrl}). Ensure the backend is running on http://localhost:5050 (port 5051 is HTTPS-only) or leave VITE_API_URL blank.`
+        : `Unable to reach the backend API (${apiBaseUrl}). Verify the server is running and its CORS settings allow this site (${window.location.origin}).`;
     }
     return err.message || fallback;
   }

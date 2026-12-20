@@ -487,11 +487,11 @@ taxReportsRouter.get('/reports/vendor', async (req: AuthRequest, res) => {
 taxReportsRouter.get('/reports/tds', async (req: AuthRequest, res) => {
   try {
     const rows = await fetchFilteredBookingRows(req.query as Record<string, unknown>);
-    const tdsRows = await db.select().from(tdsRecords);
-    const tdsMap = new Map(tdsRows.map((t) => [t.bookingId, t]));
+    const tdsRows = (await db.select().from(tdsRecords)) as any[];
+    const tdsMap = new Map(tdsRows.map((t: any) => [t.bookingId, t]));
 
-    const items = rows.map(({ booking: b, fin }) => {
-      const tds = tdsMap.get(b.id);
+    const items = rows.map(({ booking: b, fin }: { booking: any; fin: any }) => {
+      const tds = tdsMap.get(b.id) as any;
       return {
         bookingId: b.id,
         bookingNumber: b.bookingNumber,

@@ -9,8 +9,8 @@ using PackYatra.Api.Models;
 namespace PackYatra.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
 [Authorize(Roles = "Admin")]
+[Route("api/[controller]")]
 public partial class RolesController : ControllerBase
 {
     private readonly PackYatraDbContext _db;

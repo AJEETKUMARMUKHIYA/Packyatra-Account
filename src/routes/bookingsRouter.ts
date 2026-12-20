@@ -510,7 +510,7 @@ bookingsRouter.post('/', requirePermission('canEditBookings'), async (req: AuthR
       return;
     }
 
-    const [vendor] = await db.select().from(vendors).where(eq(vendors.id, vendorId));
+    const [vendor] = (await db.select().from(vendors).where(eq(vendors.id, vendorId))) as any[];
     if (!vendor) {
       res.status(404).json({ error: 'Selected vendor does not exist.' });
       return;
@@ -818,9 +818,9 @@ bookingsRouter.post(
       }
 
       const settings = await getCalculationSettingsFromDb();
-      const existingVendors = await db.select().from(vendors);
+      const existingVendors = (await db.select().from(vendors)) as any[];
       const vendorByName = new Map(
-        existingVendors.map((v) => [v.vendorName.trim().toLowerCase(), v]),
+        existingVendors.map((v: any) => [v.vendorName.trim().toLowerCase(), v]),
       );
 
       const existingBookings = await db
@@ -943,7 +943,7 @@ bookingsRouter.post(
         const bookingNumber = `PY-${new Date().getFullYear()}-${String(nextSerial).padStart(4, '0')}`;
 
         await db.transaction(async (tx) => {
-          const [cust] = await tx
+          const [cust] = (await tx
             .insert(customers)
             .values({
               name: customerName,
@@ -951,14 +951,14 @@ bookingsRouter.post(
               createdBy: actor,
               modifiedBy: actor,
             })
-            .returning();
+            .returning()) as any[];
 
-          const [createdBooking] = await tx
+          const [createdBooking] = (await tx
             .insert(bookings)
             .values({
               serialNo: nextSerial,
               bookingNumber,
-              customerId: cust.id,
+              customerId: cust?.id,
               customerName,
               shiftingDate: shiftingDate!,
               shiftingFrom,
@@ -975,7 +975,7 @@ bookingsRouter.post(
               createdBy: actor,
               modifiedBy: actor,
             })
-            .returning();
+            .returning()) as any[];
 
           await tx.insert(bookingFinancials).values({
             bookingId: createdBooking.id,

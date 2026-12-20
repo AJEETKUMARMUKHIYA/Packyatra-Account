@@ -4,38 +4,48 @@
 
 ## Architecture Overview
 
-1. **Live Full-Stack Web Application (Port 3000)**:
-   - **Frontend**: React 19, TypeScript, Material UI (MUI), React Router, Axios, Recharts, React Hook Form, SheetJS (`xlsx`), and jsPDF.
-   - **Backend**: Node.js + Express (`server.ts`) with server-side financial calculation engine (`src/services/calculationService.ts`), Drizzle ORM (`src/db/schema.ts`), and Firebase Authentication + Role-Based Authorization (`Admin`, `Accountant`, `Operations`, `Viewer`).
-   - **Database**: Cloud SQL for PostgreSQL (with normalized tables, `numeric(18,2)` monetary columns, `numeric(5,2)` percentage columns, indexes, and transactional booking creation).
-2. **ASP.NET Core 8 & Microsoft SQL Server Reference Codebase (`/backend-dotnet/`)**:
-   - Complete `.NET 8` Web API (`Program.cs`, `PackYatra.Api.csproj`, `appsettings.json`, `Models/Entities.cs`, `DTOs/ApiDtos.cs`, `Data/PackYatraDbContext.cs`, `Data/SqlServerSchema.sql`, `Services/CalculationService.cs`, `Repositories/BookingRepository.cs`, `Controllers/ApiControllers.cs`) with Swagger/OpenAPI and JWT Role-Based Authorization.
+1. **Frontend (VS Code / Vite + React on Port 3000)**:
+   - React 19, TypeScript, Material UI (MUI), React Router, Axios (cookie-based session authentication), Recharts, React Hook Form, SheetJS (`xlsx`), and jsPDF.
+   - Proxies `/api/*` requests to `http://localhost:5050` when running via `npm run dev:frontend`.
+2. **Backend Options**:
+   - **ASP.NET Core 9 & SQL Server (`/backend-dotnet/` in Visual Studio)**: Full `.NET 9` Web API on `http://localhost:5050` (`https://localhost:5051`) with Swagger/OpenAPI and Cookie Authentication.
+   - **Node.js + Express (`server.ts`)**: Full-stack server on port `3000` (`npm run dev`) or standalone API server on port `5050` (`npm run dev:backend`).
 
-## Business Calculation Rules (Backend-Enforced)
+## Running Locally (VS Code Frontend + Visual Studio Backend)
 
-- **GST**: `GST Amount = Total Amount × GST% / 100`, `Total + GST = Total Amount + GST Amount` (`0%`, `10%`, `18%`).
-- **Local Shifting**: Vendor Share `85%` of base, TDS `1%` of Vendor Share, `Local Shifting (85%) - 1% TDS of 85%` = `85% - 1% TDS`, PackYatra Revenue `15%` of base.
-- **Line Shifting**: Vendor Share `80%` of base, TDS `1%` of Vendor Share, `Line Shifting (80%) - 1% TDS of 80%` = `80% - 1% TDS`, PackYatra Revenue `20%` of base.
+1. **Start Backend in Visual Studio**:
+   - Open `/backend-dotnet/PackYatra.Api.csproj` in Visual Studio.
+   - Verify `ConnectionStrings:DefaultConnection` in `/backend-dotnet/appsettings.json`.
+   - Select the `http` profile (`http://localhost:5050`) and press **F5** (or run `dotnet run` inside `backend-dotnet/`).
+2. **Start Frontend in Visual Studio Code**:
+   ```bash
+   npm install
+   npm run dev:frontend
+   ```
+   Open `http://localhost:3000` in your browser. All `/api/*` requests automatically proxy to `http://localhost:5050`.
 
-## Running & Testing
+## Separate Frontend & Backend Hosting (`.env`)
+
+When deploying the frontend and `.NET 9` backend on different URLs:
+
+1. **Build-time (`.env.production`)** — keeps local `.env` separate from production:
+   - Local `.env`: leave `VITE_API_URL=` blank (or `http://localhost:5050/api`).
+   - Production `.env.production`:
+     ```env
+     VITE_API_URL=https://api.yourdomain.com/api
+     ```
+   - Run `npm run build` and deploy the `dist/` folder to your frontend host (IIS, Nginx, Vercel, Netlify, etc.).
+2. **Runtime override without rebuilding (`dist/env-config.js`)**:
+   - Edit `dist/env-config.js` directly on the server (`window.__APP_CONFIG__ = { API_URL: "https://api.yourdomain.com/api" };`), or serve `dist/` with Node (`npm start`) which injects `VITE_API_URL` from `.env` automatically.
+3. **Backend Environment / `appsettings.json`**:
+   Set `CORS_ORIGIN=https://app.yourdomain.com` (or `Cors:AllowedOrigins` in `appsettings.json`) so cross-domain credentialed requests and HTTPS session cookies (`SameSite=None; Secure`) work cleanly.
+
+## Running All-in-One (VS Code Only)
 
 ```bash
-# Install dependencies
 npm install
-
-# Run automated calculation unit tests
 npm test
-
-# Type check & production build
 npm run lint
 npm run build
-
-# Start full-stack server on port 3000
 npm run dev
 ```
-
-### ASP.NET Core 8 & SQL Server Setup (`/backend-dotnet`)
-
-1. Execute `/backend-dotnet/Data/SqlServerSchema.sql` on your SQL Server instance (or run `dotnet ef database update`).
-2. Configure `ConnectionStrings:DefaultConnection` and `Jwt:SigningKey` via environment variables or user secrets.
-3. Run `dotnet run` inside `backend-dotnet/` and open `/swagger` for interactive OpenAPI documentation.

@@ -18,6 +18,7 @@ public class PackYatraDbContext : DbContext
     public DbSet<TokenPayment> TokenPayments => Set<TokenPayment>();
     public DbSet<VendorPayment> VendorPayments => Set<VendorPayment>();
     public DbSet<TDSRecord> TDSRecords => Set<TDSRecord>();
+    public DbSet<GSTRemittance> GSTRemittances => Set<GSTRemittance>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

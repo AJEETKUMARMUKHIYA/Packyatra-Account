@@ -42,7 +42,7 @@ export const LoginScreen: React.FC = () => {
 
   useEffect(() => {
     refreshRoles();
-  }, []);
+  }, [refreshRoles]);
 
   useEffect(() => {
     if (needsAdminSetup && defaultAdminUsername && !prefilled) {
@@ -103,7 +103,6 @@ export const LoginScreen: React.FC = () => {
         background: 'linear-gradient(135deg, #0B1528 0%, #162544 55%, #0F172A 100%)',
       }}
     >
-      {/* Full-Bleed Accounting Workspace Backdrop */}
       {!backdropFailed && (
         <Box
           component="img"
@@ -124,7 +123,6 @@ export const LoginScreen: React.FC = () => {
         />
       )}
 
-      {/* Atmospheric Vignette & Contrast Scrim */}
       <Box
         aria-hidden="true"
         sx={{
@@ -136,7 +134,6 @@ export const LoginScreen: React.FC = () => {
         }}
       />
 
-      {/* Quiet Editorial Top Bar */}
       <Box
         component="header"
         sx={{
@@ -202,7 +199,6 @@ export const LoginScreen: React.FC = () => {
         </Typography>
       </Box>
 
-      {/* Centered Frosted Glass Login Card */}
       <Box
         sx={{
           position: 'relative',
@@ -228,7 +224,6 @@ export const LoginScreen: React.FC = () => {
             p: { xs: 3.25, sm: 4.5 },
           }}
         >
-          {/* Centered Brand Mark & Welcome Heading */}
           <Box sx={{ textAlign: 'center', mb: 3.25 }}>
             <Box
               sx={{
@@ -446,7 +441,6 @@ export const LoginScreen: React.FC = () => {
         </Box>
       </Box>
 
-      {/* Quiet Centered Footer */}
       <Box
         component="footer"
         sx={{
