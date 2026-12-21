@@ -180,6 +180,7 @@ export const RevenueMisPage: React.FC = () => {
               >
                 <MenuItem value="all">All Slabs</MenuItem>
                 <MenuItem value="0">0%</MenuItem>
+                <MenuItem value="5">5%</MenuItem>
                 <MenuItem value="10">10%</MenuItem>
                 <MenuItem value="18">18%</MenuItem>
               </Select>
@@ -298,6 +299,7 @@ export const RevenueMisPage: React.FC = () => {
                 <TableCell align="right">Line Shifting (80%) - 1% TDS of 80%</TableCell>
                 <TableCell align="right">Packyatra Revenue (15%)</TableCell>
                 <TableCell align="right">Packyatra Revenue (20%)</TableCell>
+                <TableCell align="right">Insurance Amount</TableCell>
                 <TableCell>Remarks</TableCell>
               </TableRow>
             </TableHead>
@@ -305,7 +307,7 @@ export const RevenueMisPage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 6 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 20 }).map((__, c) => (
+                    {Array.from({ length: 21 }).map((__, c) => (
                       <TableCell key={c}>
                         <Skeleton height={20} width={70} />
                       </TableCell>
@@ -314,7 +316,7 @@ export const RevenueMisPage: React.FC = () => {
                 ))
               ) : rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={20} align="center" sx={{ py: 5 }}>
+                  <TableCell colSpan={21} align="center" sx={{ py: 5 }}>
                     <Typography variant="body2" color="text.secondary">
                       No Revenue MIS records match your current filters.
                     </Typography>
@@ -374,6 +376,9 @@ export const RevenueMisPage: React.FC = () => {
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ color: '#16A34A', fontWeight: 600 }}>
                       {r.shiftingType === 'Line' ? formatINR(r.packyatraRevenue20) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.insuranceAmount !== null && r.insuranceAmount !== undefined ? formatINR(r.insuranceAmount) : '—'}
                     </TableCell>
                     <TableCell sx={{ maxWidth: 240, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {r.remarks || '—'}

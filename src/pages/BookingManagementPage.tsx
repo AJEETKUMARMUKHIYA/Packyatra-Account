@@ -48,6 +48,7 @@ interface BookingFormValues {
   gstPercentage: number;
   shiftingType: 'Local' | 'Line';
   totalAmount: string;
+  insuranceAmount: string;
   vendorId: string;
   remarks: string;
 }
@@ -86,7 +87,7 @@ export const BookingManagementPage: React.FC = () => {
   const [rows, setRows] = useState<MisBookingRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [vendors, setVendors] = useState<VendorOption[]>([]);
-  const [allowedGstRates, setAllowedGstRates] = useState<number[]>([0, 10, 18]);
+  const [allowedGstRates, setAllowedGstRates] = useState<number[]>([0, 5, 10, 18]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -112,6 +113,7 @@ export const BookingManagementPage: React.FC = () => {
       gstPercentage: 0,
       shiftingType: 'Local',
       totalAmount: '',
+      insuranceAmount: '',
       vendorId: '',
       remarks: '',
     },
@@ -193,6 +195,7 @@ export const BookingManagementPage: React.FC = () => {
       gstPercentage: allowedGstRates.includes(0) ? 0 : allowedGstRates[0],
       shiftingType: 'Local',
       totalAmount: '',
+      insuranceAmount: '',
       vendorId: vendors[0] ? String(vendors[0].id) : '',
       remarks: '',
     });
@@ -210,6 +213,8 @@ export const BookingManagementPage: React.FC = () => {
       gstPercentage: row.gstPercentage,
       shiftingType: row.shiftingType,
       totalAmount: String(row.totalAmount),
+      insuranceAmount:
+        row.insuranceAmount !== null && row.insuranceAmount !== undefined ? String(row.insuranceAmount) : '',
       vendorId: String(row.vendorId),
       remarks: row.remarks || '',
     });
@@ -228,6 +233,7 @@ export const BookingManagementPage: React.FC = () => {
         gstPercentage: Number(values.gstPercentage),
         shiftingType: values.shiftingType,
         totalAmount: Number(values.totalAmount),
+        insuranceAmount: values.insuranceAmount.trim() === '' ? null : values.insuranceAmount.trim(),
         vendorId: Number(values.vendorId),
         remarks: values.remarks,
       };
@@ -303,6 +309,7 @@ export const BookingManagementPage: React.FC = () => {
                 <TableCell align="right">Base Amount</TableCell>
                 <TableCell align="right">GST</TableCell>
                 <TableCell align="right">Total + GST</TableCell>
+                <TableCell align="right">Insurance</TableCell>
                 <TableCell align="right">Local (85% - 1% TDS)</TableCell>
                 <TableCell align="right">Line (80% - 1% TDS)</TableCell>
                 <TableCell align="right">PackYatra Rev</TableCell>
@@ -313,7 +320,7 @@ export const BookingManagementPage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 14 }).map((__, j) => (
+                    {Array.from({ length: 15 }).map((__, j) => (
                       <TableCell key={j}>
                         <Skeleton height={20} />
                       </TableCell>
@@ -322,7 +329,7 @@ export const BookingManagementPage: React.FC = () => {
                 ))
               ) : rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={14} align="center" sx={{ py: 5 }}>
+                  <TableCell colSpan={15} align="center" sx={{ py: 5 }}>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                       No bookings found.
                     </Typography>
@@ -359,6 +366,9 @@ export const BookingManagementPage: React.FC = () => {
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 600 }}>
                       {formatINR(r.totalWithGst)}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {r.insuranceAmount !== null && r.insuranceAmount !== undefined ? formatINR(r.insuranceAmount) : '—'}
                     </TableCell>
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Local' ? formatINR(r.localNetPayable) : '—'}
@@ -555,7 +565,7 @@ export const BookingManagementPage: React.FC = () => {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <Controller
                   name="vendorId"
                   control={control}
@@ -575,7 +585,37 @@ export const BookingManagementPage: React.FC = () => {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <Controller
+                  name="insuranceAmount"
+                  control={control}
+                  rules={{
+                    validate: (v) => {
+                      const cleaned = String(v ?? '').replace(/[₹,\s]/g, '').trim();
+                      if (!cleaned) return true;
+                      const num = Number(cleaned);
+                      return Number.isFinite(num) && num >= 0
+                        ? true
+                        : 'Enter a valid non-negative amount';
+                    },
+                  }}
+                  render={({ field, fieldState }) => (
+                    <TextField
+                      {...field}
+                      label="Insurance Amount (Optional)"
+                      placeholder="e.g. 1500"
+                      type="text"
+                      slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                      fullWidth
+                      size="small"
+                      error={Boolean(fieldState.error)}
+                      helperText={fieldState.error?.message}
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <Controller
                   name="remarks"
                   control={control}
@@ -741,10 +781,18 @@ export const BookingManagementPage: React.FC = () => {
                   {formatINR(viewBooking.vendorAmountPaid)}
                 </Typography>
               </Grid>
-              <Grid size={12}>
+              <Grid size={6}>
                 <Typography variant="caption" color="text.secondary">PackYatra Revenue</Typography>
                 <Typography variant="body2" className="font-mono-num" sx={{ fontWeight: 700, color: '#16A34A' }}>
                   {formatINR(viewBooking.packyatraRevenue)}
+                </Typography>
+              </Grid>
+              <Grid size={6}>
+                <Typography variant="caption" color="text.secondary">Insurance Amount</Typography>
+                <Typography variant="body2" className="font-mono-num">
+                  {viewBooking.insuranceAmount !== null && viewBooking.insuranceAmount !== undefined
+                    ? formatINR(viewBooking.insuranceAmount)
+                    : '—'}
                 </Typography>
               </Grid>
               {viewBooking.remarks && (

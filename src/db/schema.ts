@@ -106,6 +106,7 @@ export const bookings = pgTable(
     totalAmount: numeric('total_amount', { precision: 18, scale: 2 }).notNull(),
     gstAmount: numeric('gst_amount', { precision: 18, scale: 2 }).notNull(),
     totalWithGst: numeric('total_with_gst', { precision: 18, scale: 2 }).notNull(),
+    insuranceAmount: numeric('insurance_amount', { precision: 18, scale: 2 }),
     vendorId: integer('vendor_id')
       .references(() => vendors.id)
       .notNull(),
@@ -160,6 +161,22 @@ export const tokenPayments = pgTable('token_payments', {
     .notNull(),
   actualAmountReceived: numeric('actual_amount_received', { precision: 18, scale: 2 }).notNull(),
   paymentDate: text('payment_date').notNull(), // YYYY-MM-DD
+  paymentMode: text('payment_mode').notNull(), // UPI, NEFT, RTGS, IMPS, Cash, Cheque
+  transactionReference: text('transaction_reference').notNull().default(''),
+  remarks: text('remarks').notNull().default(''),
+  createdDate: timestamp('created_date').defaultNow().notNull(),
+  modifiedDate: timestamp('modified_date').defaultNow().notNull(),
+  createdBy: text('created_by').notNull().default('system'),
+  modifiedBy: text('modified_by').notNull().default('system'),
+});
+
+export const tokenRefunds = pgTable('token_refunds', {
+  id: serial('id').primaryKey(),
+  bookingId: integer('booking_id')
+    .references(() => bookings.id, { onDelete: 'cascade' })
+    .notNull(),
+  refundAmount: numeric('refund_amount', { precision: 18, scale: 2 }).notNull(),
+  refundDate: text('refund_date').notNull(), // YYYY-MM-DD
   paymentMode: text('payment_mode').notNull(), // UPI, NEFT, RTGS, IMPS, Cash, Cheque
   transactionReference: text('transaction_reference').notNull().default(''),
   remarks: text('remarks').notNull().default(''),
@@ -253,6 +270,7 @@ export const bookingsRelations = relations(bookings, ({ one, many }) => ({
     references: [bookingFinancials.bookingId],
   }),
   tokenPayments: many(tokenPayments),
+  tokenRefunds: many(tokenRefunds),
   vendorPayments: many(vendorPayments),
   tdsRecord: one(tdsRecords, {
     fields: [bookings.id],

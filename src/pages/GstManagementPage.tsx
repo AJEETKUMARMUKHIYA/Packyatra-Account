@@ -115,8 +115,9 @@ export const GstManagementPage: React.FC = () => {
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel>GST Slab</InputLabel>
             <Select label="GST Slab" value={gstFilter} onChange={(e) => setGstFilter(e.target.value)}>
-              <MenuItem value="all">All Slabs (0/10/18%)</MenuItem>
+              <MenuItem value="all">All Slabs (0/5/10/18%)</MenuItem>
               <MenuItem value="0">0%</MenuItem>
+              <MenuItem value="5">5%</MenuItem>
               <MenuItem value="10">10%</MenuItem>
               <MenuItem value="18">18%</MenuItem>
             </Select>
@@ -281,6 +282,7 @@ export const GstManagementPage: React.FC = () => {
                 <FormControl fullWidth size="small">
                   <InputLabel>GST Rate</InputLabel>
                   <Select label="GST Rate" value={gstPct} onChange={(e) => setGstPct(e.target.value)}>
+                    <MenuItem value="5">5%</MenuItem>
                     <MenuItem value="10">10%</MenuItem>
                     <MenuItem value="18">18%</MenuItem>
                   </Select>

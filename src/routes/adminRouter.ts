@@ -65,7 +65,7 @@ adminRouter.put(
         { key: 'LINE_VENDOR_SHARE_PCT', value: String(Number(body.lineVendorSharePct ?? 80)) },
         { key: 'LINE_TDS_PCT', value: String(Number(body.lineTdsPct ?? 1)) },
         { key: 'LINE_PACKYATRA_PCT', value: String(Number(body.linePackyatraPct ?? 20)) },
-        { key: 'GST_RATES', value: String(body.gstRates || '0,10,18') },
+        { key: 'GST_RATES', value: String(body.gstRates || '0,5,10,18') },
       ];
 
       for (const u of updates) {

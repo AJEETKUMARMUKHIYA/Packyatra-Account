@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, asc, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   bookingFinancials,
@@ -7,6 +7,7 @@ import {
   customers,
   tdsRecords,
   tokenPayments,
+  tokenRefunds,
   vendorPayments,
   vendors,
 } from '../db/schema.ts';
@@ -25,6 +26,17 @@ import { normalizeIncomingDate, resolveDateRange } from '../utils/dateRange.ts';
 
 export const bookingsRouter = Router();
 
+function parseOptionalAmount(raw: unknown): { value: string | null; error?: string } {
+  if (raw === undefined || raw === null) return { value: null };
+  const cleaned = String(raw).replace(/[₹,\s]/g, '').trim();
+  if (!cleaned) return { value: null };
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) {
+    return { value: null, error: 'Insurance Amount must be a valid non-negative amount.' };
+  }
+  return { value: round2(num).toFixed(2) };
+}
+
 function buildBookingFilters(query: Record<string, unknown>) {
   const conditions = [eq(bookings.isDeleted, false)];
 
@@ -32,12 +44,12 @@ function buildBookingFilters(query: Record<string, unknown>) {
   if (search) {
     const pattern = `%${search}%`;
     const searchCond = or(
-      ilike(bookings.customerName, pattern),
-      ilike(bookings.bookingNumber, pattern),
-      ilike(bookings.shiftingFrom, pattern),
-      ilike(bookings.shiftingTo, pattern),
-      ilike(bookings.vendorName, pattern),
-      ilike(bookings.remarks, pattern),
+      sql`LOWER(${bookings.customerName}) LIKE LOWER(${pattern})`,
+      sql`LOWER(${bookings.bookingNumber}) LIKE LOWER(${pattern})`,
+      sql`LOWER(${bookings.shiftingFrom}) LIKE LOWER(${pattern})`,
+      sql`LOWER(${bookings.shiftingTo}) LIKE LOWER(${pattern})`,
+      sql`LOWER(${bookings.vendorName}) LIKE LOWER(${pattern})`,
+      sql`LOWER(${bookings.remarks}) LIKE LOWER(${pattern})`,
     );
     if (searchCond) conditions.push(searchCond);
   }
@@ -87,12 +99,19 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       .orderBy(asc(bookings.shiftingDate), asc(bookings.serialNo));
 
     const allTokenRows = await db.select().from(tokenPayments);
+    const allRefundRows = await db.select().from(tokenRefunds);
     const allVendorPaymentRows = await db.select().from(vendorPayments);
 
     const tokenPaidByBooking = new Map<number, number>();
     for (const tp of allTokenRows) {
       const prev = tokenPaidByBooking.get(tp.bookingId) || 0;
       tokenPaidByBooking.set(tp.bookingId, round2(prev + Number(tp.actualAmountReceived)));
+    }
+
+    const refundByBooking = new Map<number, number>();
+    for (const tr of allRefundRows) {
+      const prev = refundByBooking.get(tr.bookingId) || 0;
+      refundByBooking.set(tr.bookingId, round2(prev + Number(tr.refundAmount)));
     }
 
     const vendorPaidByBooking = new Map<number, number>();
@@ -117,6 +136,10 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
     let totalPackYatraRevenue = 0;
     let localPackYatraRevenue = 0;
     let linePackYatraRevenue = 0;
+    let totalInsuranceAmount = 0;
+    let insuredBookingsCount = 0;
+    let totalRefundAmount = 0;
+    let refundedBookingsCount = 0;
 
     const monthlyMap = new Map<
       string,
@@ -127,6 +150,8 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         totalWithGst: number;
         localRevenue: number;
         lineRevenue: number;
+        insuranceAmount: number;
+        tdsAmount: number;
         packyatraTotal: number;
         localCount: number;
         lineCount: number;
@@ -167,6 +192,17 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       totalGstAmount = round2(totalGstAmount + gst);
       totalRevenueIncludingGst = round2(totalRevenueIncludingGst + withGst);
       actualTokenCollected = round2(actualTokenCollected + tokenCollected);
+      const refundAmt = refundByBooking.get(b.id) || 0;
+      if (refundAmt > 0) {
+        totalRefundAmount = round2(totalRefundAmount + refundAmt);
+        refundedBookingsCount += 1;
+      }
+      const insuranceAmt =
+        b.insuranceAmount !== null && b.insuranceAmount !== undefined ? Number(b.insuranceAmount) : 0;
+      if (Number.isFinite(insuranceAmt) && insuranceAmt > 0) {
+        totalInsuranceAmount = round2(totalInsuranceAmount + insuranceAmt);
+        insuredBookingsCount += 1;
+      }
 
       if (b.shiftingType === 'Local') {
         totalLocalShiftingAmount = round2(totalLocalShiftingAmount + base);
@@ -183,7 +219,9 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       }
 
       totalTds = round2(totalTds + tds);
-      totalPackYatraRevenue = round2(totalPackYatraRevenue + pyRev);
+      totalPackYatraRevenue = round2(
+        totalPackYatraRevenue + pyRev + (Number.isFinite(insuranceAmt) && insuranceAmt > 0 ? insuranceAmt : 0) + tds,
+      );
 
       const monthKey = b.shiftingDate.slice(0, 7); // YYYY-MM
       const mEntry = monthlyMap.get(monthKey) || {
@@ -193,6 +231,8 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         totalWithGst: 0,
         localRevenue: 0,
         lineRevenue: 0,
+        insuranceAmount: 0,
+        tdsAmount: 0,
         packyatraTotal: 0,
         localCount: 0,
         lineCount: 0,
@@ -208,7 +248,10 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         mEntry.lineRevenue = round2(mEntry.lineRevenue + py20);
         mEntry.lineCount += 1;
       }
-      mEntry.packyatraTotal = round2(mEntry.packyatraTotal + pyRev);
+      const validIns = Number.isFinite(insuranceAmt) && insuranceAmt > 0 ? insuranceAmt : 0;
+      mEntry.insuranceAmount = round2(mEntry.insuranceAmount + validIns);
+      mEntry.tdsAmount = round2(mEntry.tdsAmount + tds);
+      mEntry.packyatraTotal = round2(mEntry.packyatraTotal + pyRev + validIns + tds);
       mEntry.totalCount += 1;
       monthlyMap.set(monthKey, mEntry);
 
@@ -268,6 +311,10 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         totalPackYatraRevenue,
         localPackYatraRevenue,
         linePackYatraRevenue,
+        totalInsuranceAmount,
+        insuredBookingsCount,
+        totalRefundAmount,
+        refundedBookingsCount,
       },
       charts: {
         monthlyRevenue: monthlySeries,
@@ -370,6 +417,8 @@ bookingsRouter.get('/', async (req: AuthRequest, res) => {
         totalAmount: Number(b.totalAmount),
         gstAmount: Number(b.gstAmount),
         totalWithGst: Number(b.totalWithGst),
+        insuranceAmount:
+          b.insuranceAmount !== null && b.insuranceAmount !== undefined ? Number(b.insuranceAmount) : null,
         actualTokenReceived,
         vendorId: b.vendorId,
         vendorName: b.vendorName,
@@ -452,6 +501,10 @@ bookingsRouter.get('/:id', async (req: AuthRequest, res) => {
         totalAmount: Number(row.booking.totalAmount),
         gstAmount: Number(row.booking.gstAmount),
         totalWithGst: Number(row.booking.totalWithGst),
+        insuranceAmount:
+          row.booking.insuranceAmount !== null && row.booking.insuranceAmount !== undefined
+            ? Number(row.booking.insuranceAmount)
+            : null,
       },
       financials: row.fin
         ? {
@@ -492,6 +545,12 @@ bookingsRouter.post('/', requirePermission('canEditBookings'), async (req: AuthR
     const totalAmount = Number(body.totalAmount);
     const vendorId = Number(body.vendorId);
     const remarks = String(body.remarks || '').trim();
+    const parsedInsurance = parseOptionalAmount(body.insuranceAmount);
+    if (parsedInsurance.error) {
+      res.status(400).json({ error: parsedInsurance.error });
+      return;
+    }
+    const insuranceAmount = parsedInsurance.value;
 
     if (!customerName) {
       res.status(400).json({ error: 'Customer Name is required.' });
@@ -558,6 +617,7 @@ bookingsRouter.post('/', requirePermission('canEditBookings'), async (req: AuthR
           totalAmount: calc.baseAmount.toFixed(2),
           gstAmount: calc.gstAmount.toFixed(2),
           totalWithGst: calc.totalWithGst.toFixed(2),
+          insuranceAmount,
           vendorId: vendor.id,
           vendorName: vendor.vendorName,
           remarks,
@@ -649,6 +709,15 @@ bookingsRouter.put('/:id', requirePermission('canEditBookings'), async (req: Aut
     const totalAmount = Number(body.totalAmount ?? existing.totalAmount);
     const vendorId = Number(body.vendorId ?? existing.vendorId);
     const remarks = String(body.remarks ?? existing.remarks).trim();
+    const parsedInsurance: { value: string | null; error?: string } =
+      body.insuranceAmount !== undefined
+        ? parseOptionalAmount(body.insuranceAmount)
+        : { value: existing.insuranceAmount ?? null };
+    if (parsedInsurance.error) {
+      res.status(400).json({ error: parsedInsurance.error });
+      return;
+    }
+    const insuranceAmount = parsedInsurance.value;
 
     if (!customerName || !shiftingDate || !shiftingFrom || !shiftingTo) {
       res.status(400).json({ error: 'Customer name, shifting date, origin, and destination are required.' });
@@ -689,6 +758,7 @@ bookingsRouter.put('/:id', requirePermission('canEditBookings'), async (req: Aut
           totalAmount: calc.baseAmount.toFixed(2),
           gstAmount: calc.gstAmount.toFixed(2),
           totalWithGst: calc.totalWithGst.toFixed(2),
+          insuranceAmount,
           vendorId: vendor.id,
           vendorName: vendor.vendorName,
           remarks,
@@ -865,6 +935,7 @@ bookingsRouter.post(
         const totalAmount = Number(String(raw.totalAmount ?? '').replace(/[₹,\s]/g, ''));
         const vendorNameInput = String(raw.vendorName || '').trim();
         const remarks = String(raw.remarks || '').trim();
+        const parsedInsurance = parseOptionalAmount(raw.insuranceAmount);
 
         const rowIssues: string[] = [];
         if (!customerName) rowIssues.push('Missing Customer Name');
@@ -877,6 +948,9 @@ bookingsRouter.post(
         }
         if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
           rowIssues.push('Total Amount must be greater than 0');
+        }
+        if (parsedInsurance.error) {
+          rowIssues.push(parsedInsurance.error);
         }
         if (!vendorNameInput) {
           rowIssues.push('Missing Vendor Name');
@@ -968,6 +1042,7 @@ bookingsRouter.post(
               totalAmount: calc.baseAmount.toFixed(2),
               gstAmount: calc.gstAmount.toFixed(2),
               totalWithGst: calc.totalWithGst.toFixed(2),
+              insuranceAmount: parsedInsurance.value,
               vendorId: vendor!.id,
               vendorName: vendor!.vendorName,
               remarks,

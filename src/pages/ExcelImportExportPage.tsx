@@ -38,6 +38,7 @@ interface ParsedImportRow {
   gstPercentage: string;
   shiftingType: string;
   totalAmount: string;
+  insuranceAmount: string;
   vendorName: string;
   remarks: string;
 }
@@ -107,6 +108,7 @@ export const ExcelImportExportPage: React.FC = () => {
           gstPercentage: String(getCol(['gst %', 'gst%', 'gst percentage', 'gstpercentage', 'gst'])).trim(),
           shiftingType: String(getCol(['shifting type', 'shiftingtype', 'type'])).trim(),
           totalAmount: String(getCol(['total amount', 'totalamount', 'base amount', 'amount'])).trim(),
+          insuranceAmount: String(getCol(['insurance amount', 'insuranceamount', 'insurance'])).trim(),
           vendorName: String(getCol(['vendor name', 'vendorname', 'vendor'])).trim(),
           remarks: String(getCol(['remarks', 'notes'])).trim(),
         };
@@ -309,6 +311,7 @@ export const ExcelImportExportPage: React.FC = () => {
                   <TableCell>Type</TableCell>
                   <TableCell>GST %</TableCell>
                   <TableCell align="right">Base Amount</TableCell>
+                  <TableCell align="right">Insurance</TableCell>
                   <TableCell>Vendor</TableCell>
                 </TableRow>
               </TableHead>
@@ -322,6 +325,7 @@ export const ExcelImportExportPage: React.FC = () => {
                     <TableCell>{r.shiftingType || '—'}</TableCell>
                     <TableCell className="font-mono-num">{r.gstPercentage || '—'}</TableCell>
                     <TableCell align="right" className="font-mono-num">{r.totalAmount || '—'}</TableCell>
+                    <TableCell align="right" className="font-mono-num">{r.insuranceAmount || '—'}</TableCell>
                     <TableCell>{r.vendorName || '—'}</TableCell>
                   </TableRow>
                 ))}

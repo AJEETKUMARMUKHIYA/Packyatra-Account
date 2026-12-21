@@ -58,7 +58,7 @@ test('Line shifting benchmark: ₹10,000 base with 18% GST', () => {
   assert.equal(res.financialYear, '2025-26');
 });
 
-test('Supports 0% and 10% GST with decimal rounding', () => {
+test('Supports 0%, 5%, and 10% GST with decimal rounding', () => {
   const res0 = calculateBookingFinancials({
     totalAmount: 12345.67,
     gstPercentage: 0,
@@ -72,6 +72,18 @@ test('Supports 0% and 10% GST with decimal rounding', () => {
   assert.equal(res0.lineNetPayable, 0);
   assert.equal(res0.netVendorPayable, 10388.88);
   assert.equal(res0.packyatraRevenue15, 1851.85);
+
+  const res5 = calculateBookingFinancials({
+    totalAmount: 20000,
+    gstPercentage: 5,
+    shiftingType: 'Local',
+  });
+  assert.equal(res5.gstAmount, 1000);
+  assert.equal(res5.totalWithGst, 21000);
+  assert.equal(res5.grossVendorShare, 17000);
+  assert.equal(res5.tdsAmount, 170);
+  assert.equal(res5.localNetPayable, 16830);
+  assert.equal(res5.packyatraRevenue, 3000);
 
   const res10 = calculateBookingFinancials({
     totalAmount: 25000,

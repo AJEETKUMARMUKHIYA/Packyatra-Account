@@ -29,7 +29,7 @@ export const SettingsPage: React.FC = () => {
   const [lineVendorSharePct, setLineVendorSharePct] = useState('80');
   const [lineTdsPct, setLineTdsPct] = useState('1');
   const [linePackyatraPct, setLinePackyatraPct] = useState('20');
-  const [gstRates, setGstRates] = useState('0,10,18');
+  const [gstRates, setGstRates] = useState('0,5,10,18');
 
   useEffect(() => {
     api
@@ -46,7 +46,7 @@ export const SettingsPage: React.FC = () => {
           setLineVendorSharePct(String(s.lineVendorSharePct));
           setLineTdsPct(String(s.lineTdsPct));
           setLinePackyatraPct(String(s.linePackyatraPct));
-          setGstRates((s.allowedGstRates || [0, 10, 18]).join(','));
+          setGstRates((s.allowedGstRates || [0, 5, 10, 18]).join(','));
         }
       })
       .catch((err) => showToast(extractErrorMessage(err, 'Failed to load settings.'), 'error'))
@@ -98,7 +98,7 @@ export const SettingsPage: React.FC = () => {
                 <TextField label="Company Legal Name" fullWidth size="small" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField label="Allowed GST Slabs" fullWidth size="small" value={gstRates} onChange={(e) => setGstRates(e.target.value)} helperText="Comma-separated (e.g. 0,10,18)" />
+                <TextField label="Allowed GST Slabs" fullWidth size="small" value={gstRates} onChange={(e) => setGstRates(e.target.value)} helperText="Comma-separated (e.g. 0,5,10,18)" />
               </Grid>
 
               <Grid size={12}><Divider /></Grid>

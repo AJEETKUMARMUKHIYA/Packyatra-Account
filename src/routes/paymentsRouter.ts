@@ -5,6 +5,7 @@ import {
   bookingFinancials,
   bookings,
   tokenPayments,
+  tokenRefunds,
   vendorPayments,
 } from '../db/schema.ts';
 import { logAudit } from '../db/seedAndBootstrap.ts';
@@ -37,15 +38,43 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
       .where(eq(bookings.isDeleted, false))
       .orderBy(desc(tokenPayments.paymentDate), desc(tokenPayments.id));
 
+    const allRefunds = await db
+      .select({
+        refund: tokenRefunds,
+        bookingNumber: bookings.bookingNumber,
+        customerName: bookings.customerName,
+        shiftingDate: bookings.shiftingDate,
+      })
+      .from(tokenRefunds)
+      .innerJoin(bookings, eq(tokenRefunds.bookingId, bookings.id))
+      .where(eq(bookings.isDeleted, false))
+      .orderBy(desc(tokenRefunds.refundDate), desc(tokenRefunds.id));
+
     const paidByBooking = new Map<number, number>();
     for (const row of allPayments) {
       const id = row.payment.bookingId;
       paidByBooking.set(id, round2((paidByBooking.get(id) || 0) + Number(row.payment.actualAmountReceived)));
     }
 
+    const refundByBooking = new Map<number, number>();
+    for (const row of allRefunds) {
+      const id = row.refund.bookingId;
+      refundByBooking.set(id, round2((refundByBooking.get(id) || 0) + Number(row.refund.refundAmount)));
+    }
+
     const bookingSummaries = activeBookings.map((b) => {
       const received = paidByBooking.get(b.id) || 0;
-      const status = received > 0 ? 'Paid' : 'Pending';
+      const refunded = refundByBooking.get(b.id) || 0;
+      let status: 'Pending' | 'Paid' | 'Partially Refunded' | 'Refunded' = 'Pending';
+      if (received <= 0 && refunded <= 0) {
+        status = 'Pending';
+      } else if (refunded > 0 && refunded >= received) {
+        status = 'Refunded';
+      } else if (refunded > 0) {
+        status = 'Partially Refunded';
+      } else {
+        status = 'Paid';
+      }
 
       return {
         bookingId: b.id,
@@ -55,6 +84,7 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
         shiftingDate: b.shiftingDate,
         totalAmount: Number(b.totalAmount),
         actualTokenReceived: received,
+        refundAmount: refunded,
         paymentStatus: status,
       };
     });
@@ -67,7 +97,15 @@ paymentsRouter.get('/token-payments', async (_req: AuthRequest, res) => {
       shiftingDate: r.shiftingDate,
     }));
 
-    res.json({ bookingSummaries, ledger });
+    const refundLedger = allRefunds.map((r) => ({
+      ...r.refund,
+      refundAmount: Number(r.refund.refundAmount),
+      bookingNumber: r.bookingNumber,
+      customerName: r.customerName,
+      shiftingDate: r.shiftingDate,
+    }));
+
+    res.json({ bookingSummaries, ledger, refundLedger });
   } catch (error) {
     console.error('Error loading token payments:', error);
     res.status(500).json({ error: 'Failed to load token payment records.' });
@@ -201,6 +239,76 @@ paymentsRouter.put('/token-payments/:id', requirePermission('canManagePayments')
   } catch (error) {
     console.error('Error updating token payment:', error);
     res.status(500).json({ error: 'Failed to update token payment.' });
+  }
+});
+
+// ==================== TOKEN REFUNDS ====================
+
+// POST /api/token-refunds
+paymentsRouter.post('/token-refunds', requirePermission('canManagePayments'), async (req: AuthRequest, res) => {
+  try {
+    const body = req.body || {};
+    const bookingId = Number(body.bookingId);
+    const refundAmount = Number(body.refundAmount);
+    const refundDate = normalizeIncomingDate(body.refundDate);
+    const paymentMode = String(body.paymentMode || '').trim();
+    const transactionReference = String(body.transactionReference || '').trim();
+    const remarks = String(body.remarks || '').trim();
+
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      res.status(400).json({ error: 'Valid Booking must be selected.' });
+      return;
+    }
+    if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+      res.status(400).json({ error: 'Refund Amount must be greater than zero.' });
+      return;
+    }
+    if (!refundDate) {
+      res.status(400).json({ error: 'Valid Refund Date is required.' });
+      return;
+    }
+    if (!paymentMode) {
+      res.status(400).json({ error: 'Payment Mode is required.' });
+      return;
+    }
+
+    const [booking] = await db
+      .select()
+      .from(bookings)
+      .where(and(eq(bookings.id, bookingId), eq(bookings.isDeleted, false)));
+    if (!booking) {
+      res.status(404).json({ error: 'Booking not found.' });
+      return;
+    }
+
+    const actor = req.appUser!.email;
+    const [created] = await db
+      .insert(tokenRefunds)
+      .values({
+        bookingId,
+        refundAmount: round2(refundAmount).toFixed(2),
+        refundDate,
+        paymentMode,
+        transactionReference,
+        remarks,
+        createdBy: actor,
+        modifiedBy: actor,
+      })
+      .returning();
+
+    await logAudit({
+      entityType: 'TokenRefund',
+      entityId: created.id,
+      action: 'CREATE',
+      actorEmail: actor,
+      actorRole: req.appUser!.roleName,
+      details: `Recorded refund ₹${round2(refundAmount)} for ${booking.bookingNumber}`,
+    });
+
+    res.status(201).json({ refund: created });
+  } catch (error) {
+    console.error('Error recording token refund:', error);
+    res.status(500).json({ error: 'Failed to record refund.' });
   }
 });
 

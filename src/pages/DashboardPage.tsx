@@ -46,6 +46,10 @@ interface SummaryResponse {
     totalPackYatraRevenue: number;
     localPackYatraRevenue: number;
     linePackYatraRevenue: number;
+    totalInsuranceAmount: number;
+    insuredBookingsCount: number;
+    totalRefundAmount: number;
+    refundedBookingsCount: number;
   };
   charts: {
     monthlyRevenue: Array<{
@@ -55,6 +59,8 @@ interface SummaryResponse {
       totalWithGst: number;
       localRevenue: number;
       lineRevenue: number;
+      insuranceAmount: number;
+      tdsAmount: number;
       packyatraTotal: number;
       localCount: number;
       lineCount: number;
@@ -87,6 +93,8 @@ interface SummaryResponse {
       month: string;
       localRevenue: number;
       lineRevenue: number;
+      insuranceAmount: number;
+      tdsAmount: number;
       packyatraTotal: number;
     }>;
     monthlyBookingCount: Array<{
@@ -152,7 +160,7 @@ export const DashboardPage: React.FC = () => {
     ? [
         { label: 'Total Bookings', value: String(k.totalBookings), sub: 'Active shifting orders', accent: '#1D4ED8' },
         { label: 'Total Base Revenue', value: formatINR(k.totalBaseRevenue), sub: 'Excl. GST base total', accent: '#0F172A' },
-        { label: 'Total GST Amount', value: formatINR(k.totalGstAmount), sub: '0% / 10% / 18% accrued', accent: '#0284C7' },
+        { label: 'Total GST Amount', value: formatINR(k.totalGstAmount), sub: '0% / 5% / 10% / 18% accrued', accent: '#0284C7' },
         { label: 'Total Revenue Incl. GST', value: formatINR(k.totalRevenueIncludingGst), sub: 'Customer billed total', accent: '#1D4ED8' },
         { label: 'Actual Token Collected', value: formatINR(k.actualTokenCollected), sub: 'Advance receipts logged', accent: '#16A34A' },
         { label: 'Total Local Shifting', value: formatINR(k.totalLocalShiftingAmount), sub: 'Base revenue (Local)', accent: '#0F172A' },
@@ -162,7 +170,25 @@ export const DashboardPage: React.FC = () => {
         { label: 'Local Shifting (85%) - 1% TDS of 85%', value: formatINR(k.totalLocalNetPayable), sub: `After deducting ${formatINR(k.totalLocalTds)} TDS`, accent: '#1D4ED8' },
         { label: 'Line Shifting (80%) - 1% TDS of 80%', value: formatINR(k.totalLineNetPayable), sub: `After deducting ${formatINR(k.totalLineTds)} TDS`, accent: '#0284C7' },
         { label: 'Total TDS (1%)', value: formatINR(k.totalTds), sub: 'Deducted on vendor share', accent: '#0F172A' },
-        { label: 'Total PackYatra Revenue', value: formatINR(k.totalPackYatraRevenue), sub: `15%: ${formatINRCompact(k.localPackYatraRevenue)} · 20%: ${formatINRCompact(k.linePackYatraRevenue)}`, accent: '#16A34A' },
+        { label: 'Total PackYatra Revenue', value: formatINR(k.totalPackYatraRevenue), sub: `15%: ${formatINRCompact(k.localPackYatraRevenue)} · 20%: ${formatINRCompact(k.linePackYatraRevenue)} · Ins: ${formatINRCompact(k.totalInsuranceAmount || 0)} · TDS: ${formatINRCompact(k.totalTds || 0)}`, accent: '#16A34A' },
+        {
+          label: 'Total Insurance Amount',
+          value: formatINR(k.totalInsuranceAmount || 0),
+          sub:
+            (k.insuredBookingsCount || 0) > 0
+              ? `${k.insuredBookingsCount} insured booking${k.insuredBookingsCount === 1 ? '' : 's'}`
+              : 'Optional insurance entries',
+          accent: '#0284C7',
+        },
+        {
+          label: 'Refund Amount',
+          value: formatINR(k.totalRefundAmount || 0),
+          sub:
+            (k.refundedBookingsCount || 0) > 0
+              ? `${k.refundedBookingsCount} refunded booking${k.refundedBookingsCount === 1 ? '' : 's'}`
+              : 'Token refunds issued',
+          accent: '#DC2626',
+        },
       ]
     : [];
 
@@ -232,10 +258,10 @@ export const DashboardPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* 13 KPI Cards */}
+      {/* 15 KPI Cards */}
       <Grid container spacing={2}>
         {loading
-          ? Array.from({ length: 13 }).map((_, i) => (
+          ? Array.from({ length: 15 }).map((_, i) => (
               <Grid key={i} size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
                 <Paper sx={{ p: 2.25 }}>
                   <Skeleton width="55%" height={18} />
@@ -324,7 +350,7 @@ export const DashboardPage: React.FC = () => {
           <Grid size={{ xs: 12, lg: 6 }}>
             <Paper sx={{ p: 2.5, height: 360, display: 'flex', flexDirection: 'column' }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                GST Collection Summary (0% / 10% / 18%)
+                GST Collection Summary (0% / 5% / 10% / 18%)
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', mb: 2 }}>
                 Accrued GST amount distribution by tax slab
@@ -382,10 +408,10 @@ export const DashboardPage: React.FC = () => {
           <Grid size={{ xs: 12, lg: 6 }}>
             <Paper sx={{ p: 2.5, height: 360, display: 'flex', flexDirection: 'column' }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                PackYatra Revenue Trend (15% Local + 20% Line)
+                PackYatra Revenue Trend (15% Local + 20% Line + Insurance + TDS)
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', mb: 2 }}>
-                Monthly net commission earned on base shifting value
+                Monthly breakdown of 15% Local, 20% Line, Insurance, and 1% TDS
               </Typography>
               <Box sx={{ flex: 1, minHeight: 0 }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -397,6 +423,8 @@ export const DashboardPage: React.FC = () => {
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Line type="monotone" dataKey="localRevenue" name="Local (15%)" stroke="#1D4ED8" strokeWidth={2} />
                     <Line type="monotone" dataKey="lineRevenue" name="Line (20%)" stroke="#0284C7" strokeWidth={2} />
+                    <Line type="monotone" dataKey="insuranceAmount" name="Insurance" stroke="#D97706" strokeWidth={2} />
+                    <Line type="monotone" dataKey="tdsAmount" name="TDS (1%)" stroke="#DC2626" strokeWidth={2} />
                     <Line type="monotone" dataKey="packyatraTotal" name="Total Margin" stroke="#16A34A" strokeWidth={2.5} />
                   </LineChart>
                 </ResponsiveContainer>

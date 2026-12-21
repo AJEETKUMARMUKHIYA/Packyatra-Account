@@ -187,6 +187,7 @@ if (!dbInstance) {
       total_amount TEXT NOT NULL,
       gst_amount TEXT NOT NULL,
       total_with_gst TEXT NOT NULL,
+      insurance_amount TEXT,
       vendor_id INTEGER NOT NULL,
       vendor_name TEXT NOT NULL,
       remarks TEXT NOT NULL DEFAULT '',
@@ -226,6 +227,20 @@ if (!dbInstance) {
       booking_id INTEGER NOT NULL,
       actual_amount_received TEXT NOT NULL,
       payment_date TEXT NOT NULL,
+      payment_mode TEXT NOT NULL,
+      transaction_reference TEXT NOT NULL DEFAULT '',
+      remarks TEXT NOT NULL DEFAULT '',
+      created_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      modified_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_by TEXT NOT NULL DEFAULT 'system',
+      modified_by TEXT NOT NULL DEFAULT 'system'
+    );
+
+    CREATE TABLE IF NOT EXISTS token_refunds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id INTEGER NOT NULL,
+      refund_amount TEXT NOT NULL,
+      refund_date TEXT NOT NULL,
       payment_mode TEXT NOT NULL,
       transaction_reference TEXT NOT NULL DEFAULT '',
       remarks TEXT NOT NULL DEFAULT '',

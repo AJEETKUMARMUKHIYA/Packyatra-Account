@@ -524,19 +524,31 @@ taxReportsRouter.get('/reports/tds', async (req: AuthRequest, res) => {
 taxReportsRouter.get('/reports/packyatra-revenue', async (req: AuthRequest, res) => {
   try {
     const rows = await fetchFilteredBookingRows(req.query as Record<string, unknown>);
-    const items = rows.map(({ booking: b, fin }) => ({
-      bookingId: b.id,
-      serialNo: b.serialNo,
-      bookingNumber: b.bookingNumber,
-      shiftingDate: b.shiftingDate,
-      customerName: b.customerName,
-      vendorName: b.vendorName,
-      shiftingType: b.shiftingType,
-      totalAmount: Number(b.totalAmount),
-      packyatraRevenue15: Number(fin?.packyatraRevenue15 || 0),
-      packyatraRevenue20: Number(fin?.packyatraRevenue20 || 0),
-      packyatraRevenue: Number(fin?.packyatraRevenue || 0),
-    }));
+    const items = rows.map(({ booking: b, fin }) => {
+      const insuranceAmount =
+        b.insuranceAmount !== null && b.insuranceAmount !== undefined ? Number(b.insuranceAmount) : 0;
+      const tdsAmount = Number(fin?.tdsAmount || 0);
+      const basePackyatraRevenue = Number(fin?.packyatraRevenue || 0);
+      return {
+        bookingId: b.id,
+        serialNo: b.serialNo,
+        bookingNumber: b.bookingNumber,
+        shiftingDate: b.shiftingDate,
+        customerName: b.customerName,
+        vendorName: b.vendorName,
+        shiftingType: b.shiftingType,
+        totalAmount: Number(b.totalAmount),
+        packyatraRevenue15: Number(fin?.packyatraRevenue15 || 0),
+        packyatraRevenue20: Number(fin?.packyatraRevenue20 || 0),
+        insuranceAmount: Number.isFinite(insuranceAmount) ? insuranceAmount : 0,
+        tdsAmount: Number.isFinite(tdsAmount) ? tdsAmount : 0,
+        packyatraRevenue: round2(
+          basePackyatraRevenue +
+            (Number.isFinite(insuranceAmount) && insuranceAmount > 0 ? insuranceAmount : 0) +
+            (Number.isFinite(tdsAmount) ? tdsAmount : 0),
+        ),
+      };
+    });
 
     res.json({ items });
   } catch (error) {

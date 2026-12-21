@@ -17,7 +17,7 @@ export const DEFAULT_CALCULATION_SETTINGS: CalculationSettings = {
   lineVendorSharePct: 80,
   lineTdsPct: 1,
   linePackyatraPct: 20,
-  allowedGstRates: [0, 10, 18],
+  allowedGstRates: [0, 5, 10, 18],
 };
 
 export interface BookingCalculationInput {

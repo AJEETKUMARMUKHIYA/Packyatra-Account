@@ -48,7 +48,7 @@ export async function getCalculationSettingsFromDb(): Promise<CalculationSetting
     lineVendorSharePct: parseNum('LINE_VENDOR_SHARE_PCT', DEFAULT_CALCULATION_SETTINGS.lineVendorSharePct),
     lineTdsPct: parseNum('LINE_TDS_PCT', DEFAULT_CALCULATION_SETTINGS.lineTdsPct),
     linePackyatraPct: parseNum('LINE_PACKYATRA_PCT', DEFAULT_CALCULATION_SETTINGS.linePackyatraPct),
-    allowedGstRates: allowedGstRates.length > 0 ? allowedGstRates : [0, 10, 18],
+    allowedGstRates: allowedGstRates.length > 0 ? allowedGstRates : [0, 5, 10, 18],
   };
 }
 
@@ -193,6 +193,7 @@ async function runBootstrap(): Promise<void> {
   // 2. Seed GST Rates idempotently
   const defaultGst = [
     { percentage: '0.00', label: '0% Exempt / Non-GST', isActive: true },
+    { percentage: '5.00', label: '5% Concessional Relocation GST', isActive: true },
     { percentage: '10.00', label: '10% Composite Shifting GST', isActive: true },
     { percentage: '18.00', label: '18% Standard Relocation GST', isActive: true },
   ];
@@ -209,7 +210,7 @@ async function runBootstrap(): Promise<void> {
     { settingKey: 'LINE_VENDOR_SHARE_PCT', settingValue: '80', description: 'Vendor share percentage for Line shifting' },
     { settingKey: 'LINE_TDS_PCT', settingValue: '1', description: 'TDS percentage deducted on Line vendor share' },
     { settingKey: 'LINE_PACKYATRA_PCT', settingValue: '20', description: 'PackYatra revenue share percentage for Line shifting' },
-    { settingKey: 'GST_RATES', settingValue: '0,10,18', description: 'Comma-separated active GST percentages' },
+    { settingKey: 'GST_RATES', settingValue: '0,5,10,18', description: 'Comma-separated active GST percentages' },
   ];
   for (const s of defaultSettings) {
     await db.insert(applicationSettings).values(s).onConflictDoNothing({ target: applicationSettings.settingKey });

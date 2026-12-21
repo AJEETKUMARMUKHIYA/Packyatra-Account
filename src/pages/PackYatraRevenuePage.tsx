@@ -27,6 +27,8 @@ interface PackYatraRow {
   totalAmount: number;
   packyatraRevenue15: number;
   packyatraRevenue20: number;
+  insuranceAmount?: number;
+  tdsAmount?: number;
   packyatraRevenue: number;
 }
 
@@ -45,12 +47,14 @@ export const PackYatraRevenuePage: React.FC = () => {
 
   const total15 = items.reduce((s, r) => s + r.packyatraRevenue15, 0);
   const total20 = items.reduce((s, r) => s + r.packyatraRevenue20, 0);
+  const totalInsurance = items.reduce((s, r) => s + (r.insuranceAmount || 0), 0);
+  const totalTds = items.reduce((s, r) => s + (r.tdsAmount || 0), 0);
   const totalRevenue = items.reduce((s, r) => s + r.packyatraRevenue, 0);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
               Local Shifting Commission (15%)
@@ -60,7 +64,7 @@ export const PackYatraRevenuePage: React.FC = () => {
             </Typography>
           </Paper>
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
               Line Shifting Commission (20%)
@@ -70,7 +74,27 @@ export const PackYatraRevenuePage: React.FC = () => {
             </Typography>
           </Paper>
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+          <Paper sx={{ p: 2.25 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              Insurance Amount
+            </Typography>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5, color: '#0284C7' }}>
+              {formatINR(totalInsurance)}
+            </Typography>
+          </Paper>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+          <Paper sx={{ p: 2.25 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              TDS (1%)
+            </Typography>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.5, color: '#0F172A' }}>
+              {formatINR(totalTds)}
+            </Typography>
+          </Paper>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
           <Paper sx={{ p: 2.25 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
               Total PackYatra Net Margin
@@ -96,6 +120,8 @@ export const PackYatraRevenuePage: React.FC = () => {
                 <TableCell align="right">Base Amount</TableCell>
                 <TableCell align="right">PackYatra 15% (Local)</TableCell>
                 <TableCell align="right">PackYatra 20% (Line)</TableCell>
+                <TableCell align="right">Insurance</TableCell>
+                <TableCell align="right">TDS (1%)</TableCell>
                 <TableCell align="right">Total Margin</TableCell>
               </TableRow>
             </TableHead>
@@ -103,7 +129,7 @@ export const PackYatraRevenuePage: React.FC = () => {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={10}><Skeleton height={22} /></TableCell>
+                    <TableCell colSpan={12}><Skeleton height={22} /></TableCell>
                   </TableRow>
                 ))
               ) : (
@@ -121,6 +147,12 @@ export const PackYatraRevenuePage: React.FC = () => {
                     </TableCell>
                     <TableCell align="right" className="font-mono-num">
                       {r.shiftingType === 'Line' ? formatINR(r.packyatraRevenue20) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {(r.insuranceAmount || 0) > 0 ? formatINR(r.insuranceAmount || 0) : '—'}
+                    </TableCell>
+                    <TableCell align="right" className="font-mono-num">
+                      {formatINR(r.tdsAmount || 0)}
                     </TableCell>
                     <TableCell align="right" className="font-mono-num" sx={{ fontWeight: 700, color: '#16A34A' }}>
                       {formatINR(r.packyatraRevenue)}

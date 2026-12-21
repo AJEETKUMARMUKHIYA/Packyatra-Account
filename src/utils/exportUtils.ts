@@ -16,6 +16,7 @@ export interface MisBookingRow {
   totalAmount: number;
   gstAmount: number;
   totalWithGst: number;
+  insuranceAmount?: number | null;
   actualTokenReceived: number;
   vendorId: number;
   vendorName: string;
@@ -60,6 +61,7 @@ export function exportRevenueMisToExcel(rows: MisBookingRow[], filename = 'PackY
     'Line Shifting (80%) - 1% TDS of 80%': r.shiftingType === 'Line' ? r.lineNetPayable : 0,
     'Packyatra Revenue (15%)': r.shiftingType === 'Local' ? r.packyatraRevenue15 : 0,
     'Packyatra Revenue (20%)': r.shiftingType === 'Line' ? r.packyatraRevenue20 : 0,
+    'Insurance Amount': r.insuranceAmount !== null && r.insuranceAmount !== undefined ? r.insuranceAmount : '',
     Remarks: r.remarks || '',
   }));
 
@@ -134,6 +136,7 @@ export function downloadSampleMisTemplate() {
       'Line Shifting (80%) - 1% TDS of 80%': 0,
       'Packyatra Revenue (15%)': 1500,
       'Packyatra Revenue (20%)': 0,
+      'Insurance Amount': '',
       Remarks: 'Sample Local Shifting import row (backend recalculates all amounts)',
     },
   ];
