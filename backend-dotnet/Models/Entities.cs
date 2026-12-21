@@ -97,6 +97,7 @@ public class Booking : AuditableEntity
     [Column(TypeName = "decimal(18,2)")] public decimal TotalAmount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal GSTAmount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal TotalWithGST { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal? InsuranceAmount { get; set; }
     public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }
     [MaxLength(500)] public string Remarks { get; set; } = string.Empty;
@@ -130,6 +131,18 @@ public class TokenPayment : AuditableEntity
     public Booking? Booking { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal ActualAmountReceived { get; set; }
     public DateOnly PaymentDate { get; set; }
+    [MaxLength(30)] public string PaymentMode { get; set; } = "UPI";
+    [MaxLength(120)] public string TransactionReference { get; set; } = string.Empty;
+    [MaxLength(300)] public string Remarks { get; set; } = string.Empty;
+}
+
+public class TokenRefund : AuditableEntity
+{
+    [Key] public int TokenRefundId { get; set; }
+    public int BookingId { get; set; }
+    public Booking? Booking { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal RefundAmount { get; set; }
+    public DateOnly RefundDate { get; set; }
     [MaxLength(30)] public string PaymentMode { get; set; } = "UPI";
     [MaxLength(120)] public string TransactionReference { get; set; } = string.Empty;
     [MaxLength(300)] public string Remarks { get; set; } = string.Empty;
@@ -182,6 +195,20 @@ public class GSTRemittance
     [MaxLength(300)] public string Remarks { get; set; } = string.Empty;
     public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
     [MaxLength(150)] public string CreatedBy { get; set; } = "system";
+}
+
+public class OtherExpense : AuditableEntity
+{
+    [Key] public int OtherExpenseId { get; set; }
+    public DateOnly ExpenseDate { get; set; }
+    [Required, MaxLength(100)] public string Category { get; set; } = "Miscellaneous";
+    [Required, MaxLength(250)] public string Title { get; set; } = string.Empty;
+    [Column(TypeName = "decimal(18,2)")] public decimal Amount { get; set; }
+    [Required, MaxLength(30)] public string PaymentMode { get; set; } = "UPI";
+    [MaxLength(150)] public string PaidTo { get; set; } = string.Empty;
+    [MaxLength(120)] public string ReferenceNumber { get; set; } = string.Empty;
+    [MaxLength(500)] public string Remarks { get; set; } = string.Empty;
+    public bool IsDeleted { get; set; } = false;
 }
 
 public class AuditLog

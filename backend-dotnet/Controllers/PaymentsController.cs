@@ -33,13 +33,33 @@ public class PaymentsController : ControllerBase
             .ThenByDescending(t => t.TokenPaymentId)
             .ToListAsync(ct);
 
+        var allRefunds = await _db.TokenRefunds
+            .Include(r => r.Booking)
+            .Where(r => r.Booking != null)
+            .OrderByDescending(r => r.RefundDate)
+            .ThenByDescending(r => r.TokenRefundId)
+            .ToListAsync(ct);
+
         var paidByBooking = allPayments
             .GroupBy(p => p.BookingId)
             .ToDictionary(g => g.Key, g => Round2(g.Sum(x => x.ActualAmountReceived)));
 
+        var refundByBooking = allRefunds
+            .GroupBy(r => r.BookingId)
+            .ToDictionary(g => g.Key, g => Round2(g.Sum(x => x.RefundAmount)));
+
         var bookingSummaries = activeBookings.Select(b =>
         {
             var received = paidByBooking.GetValueOrDefault(b.BookingId, 0m);
+            var refunded = refundByBooking.GetValueOrDefault(b.BookingId, 0m);
+            var status = received <= 0m && refunded <= 0m
+                ? "Pending"
+                : refunded > 0m && refunded >= received
+                    ? "Refunded"
+                    : refunded > 0m
+                        ? "Partially Refunded"
+                        : "Paid";
+
             return new
             {
                 bookingId = b.BookingId,
@@ -49,7 +69,8 @@ public class PaymentsController : ControllerBase
                 shiftingDate = b.ShiftingDate.ToString("yyyy-MM-dd"),
                 totalAmount = b.TotalAmount,
                 actualTokenReceived = received,
-                paymentStatus = received > 0m ? "Paid" : "Pending"
+                refundAmount = refunded,
+                paymentStatus = status
             };
         });
 
@@ -67,7 +88,21 @@ public class PaymentsController : ControllerBase
             shiftingDate = p.Booking?.ShiftingDate.ToString("yyyy-MM-dd") ?? ""
         });
 
-        return Ok(new { bookingSummaries, ledger });
+        var refundLedger = allRefunds.Select(r => new
+        {
+            id = r.TokenRefundId,
+            bookingId = r.BookingId,
+            refundAmount = r.RefundAmount,
+            refundDate = r.RefundDate.ToString("yyyy-MM-dd"),
+            paymentMode = r.PaymentMode,
+            transactionReference = r.TransactionReference,
+            remarks = r.Remarks,
+            bookingNumber = r.Booking?.BookingNumber ?? "",
+            customerName = r.Booking?.CustomerName ?? "",
+            shiftingDate = r.Booking?.ShiftingDate.ToString("yyyy-MM-dd") ?? ""
+        });
+
+        return Ok(new { bookingSummaries, ledger, refundLedger });
     }
 
     [HttpPost("token-payments")]
@@ -137,6 +172,64 @@ public class PaymentsController : ControllerBase
 
         await _db.SaveChangesAsync(ct);
         return Ok(new { payment = new { id = existing.TokenPaymentId, actualAmountReceived = existing.ActualAmountReceived } });
+    }
+
+    [HttpPost("token-refunds")]
+    [Authorize(Roles = "Admin,Accountant")]
+    public async Task<IActionResult> CreateTokenRefund([FromBody] CreateTokenRefundRequest request, CancellationToken ct)
+    {
+        if (request.BookingId <= 0)
+            return BadRequest(new { error = "Valid Booking must be selected." });
+        if (request.RefundAmount <= 0)
+            return BadRequest(new { error = "Refund Amount must be greater than zero." });
+        if (string.IsNullOrWhiteSpace(request.PaymentMode))
+            return BadRequest(new { error = "Payment Mode is required." });
+
+        var booking = await _db.Bookings.FirstOrDefaultAsync(b => b.BookingId == request.BookingId, ct);
+        if (booking is null) return NotFound(new { error = "Booking not found." });
+
+        var actor = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? "system";
+        var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? "Admin";
+
+        var refund = new TokenRefund
+        {
+            BookingId = request.BookingId,
+            RefundAmount = Round2(request.RefundAmount),
+            RefundDate = request.RefundDate,
+            PaymentMode = request.PaymentMode.Trim(),
+            TransactionReference = (request.TransactionReference ?? "").Trim(),
+            Remarks = (request.Remarks ?? "").Trim(),
+            CreatedBy = actor,
+            ModifiedBy = actor
+        };
+
+        _db.TokenRefunds.Add(refund);
+        await _db.SaveChangesAsync(ct);
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            EntityType = "TokenRefund",
+            EntityId = refund.TokenRefundId.ToString(),
+            Action = "CREATE",
+            ActorEmail = actor,
+            ActorRole = actorRole,
+            Details = $"Recorded refund ₹{refund.RefundAmount} for {booking.BookingNumber}"
+        });
+        await _db.SaveChangesAsync(ct);
+
+        return StatusCode(201, new
+        {
+            refund = new
+            {
+                id = refund.TokenRefundId,
+                bookingId = refund.BookingId,
+                refundAmount = refund.RefundAmount,
+                refundDate = refund.RefundDate.ToString("yyyy-MM-dd"),
+                paymentMode = refund.PaymentMode,
+                transactionReference = refund.TransactionReference,
+                remarks = refund.Remarks
+            }
+        });
     }
 
     [HttpGet("vendor-payments")]

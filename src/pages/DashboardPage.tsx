@@ -50,6 +50,8 @@ interface SummaryResponse {
     insuredBookingsCount: number;
     totalRefundAmount: number;
     refundedBookingsCount: number;
+    totalOtherExpenses: number;
+    otherExpensesCount: number;
   };
   charts: {
     monthlyRevenue: Array<{
@@ -189,6 +191,15 @@ export const DashboardPage: React.FC = () => {
               : 'Token refunds issued',
           accent: '#DC2626',
         },
+        {
+          label: 'Other Expenses',
+          value: formatINR(k.totalOtherExpenses || 0),
+          sub:
+            (k.otherExpensesCount || 0) > 0
+              ? `${k.otherExpensesCount} expense entr${k.otherExpensesCount === 1 ? 'y' : 'ies'}`
+              : 'Non-booking expenses',
+          accent: '#D97706',
+        },
       ]
     : [];
 
@@ -258,10 +269,10 @@ export const DashboardPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* 15 KPI Cards */}
+      {/* 16 KPI Cards */}
       <Grid container spacing={2}>
         {loading
-          ? Array.from({ length: 15 }).map((_, i) => (
+          ? Array.from({ length: 16 }).map((_, i) => (
               <Grid key={i} size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
                 <Paper sx={{ p: 2.25 }}>
                   <Skeleton width="55%" height={18} />

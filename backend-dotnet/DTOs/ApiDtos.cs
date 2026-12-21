@@ -51,7 +51,8 @@ public record CreateBookingRequest(
     string ShiftingType,
     decimal TotalAmount,
     int VendorId,
-    string? Remarks
+    string? Remarks,
+    decimal? InsuranceAmount = null
 );
 
 public record ImportBookingRowRequest(
@@ -64,7 +65,8 @@ public record ImportBookingRowRequest(
     string? ShiftingType,
     object? TotalAmount,
     string? VendorName,
-    string? Remarks
+    string? Remarks,
+    object? InsuranceAmount = null
 );
 
 public record ImportBookingsRequest(
@@ -100,6 +102,37 @@ public record UpdateTokenPaymentRequest(
     DateOnly? PaymentDate,
     string? PaymentMode,
     string? TransactionReference,
+    string? Remarks
+);
+
+public record CreateTokenRefundRequest(
+    int BookingId,
+    decimal RefundAmount,
+    DateOnly RefundDate,
+    string PaymentMode,
+    string? TransactionReference,
+    string? Remarks
+);
+
+public record CreateOtherExpenseRequest(
+    DateOnly ExpenseDate,
+    string Category,
+    string Title,
+    decimal Amount,
+    string PaymentMode,
+    string? PaidTo,
+    string? ReferenceNumber,
+    string? Remarks
+);
+
+public record UpdateOtherExpenseRequest(
+    DateOnly? ExpenseDate,
+    string? Category,
+    string? Title,
+    decimal? Amount,
+    string? PaymentMode,
+    string? PaidTo,
+    string? ReferenceNumber,
     string? Remarks
 );
 

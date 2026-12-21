@@ -80,7 +80,7 @@ public class CalculationsController : ControllerBase
             ["LINE_VENDOR_SHARE_PCT"] = request.LineVendorSharePct.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["LINE_TDS_PCT"] = request.LineTdsPct.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["LINE_PACKYATRA_PCT"] = request.LinePackyatraPct.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["GST_RATES"] = string.IsNullOrWhiteSpace(request.GstRates) ? "0,10,18" : request.GstRates.Trim()
+            ["GST_RATES"] = string.IsNullOrWhiteSpace(request.GstRates) ? "0,5,10,18" : request.GstRates.Trim()
         };
 
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? "system";
@@ -192,9 +192,21 @@ public class BookingsController : ControllerBase
             .GroupBy(t => t.BookingId)
             .ToDictionary(g => g.Key, g => Round2(g.Sum(x => x.ActualAmountReceived)));
 
+        var refundMap = (await _db.TokenRefunds.ToListAsync(ct))
+            .GroupBy(r => r.BookingId)
+            .ToDictionary(g => g.Key, g => Round2(g.Sum(x => x.RefundAmount)));
+
         var vendorPaidMap = (await _db.VendorPayments.ToListAsync(ct))
             .GroupBy(v => v.BookingId)
             .ToDictionary(g => g.Key, g => Round2(g.Sum(x => x.AmountPaid)));
+
+        var (rangeStart, rangeEnd) = DateRangeHelper.ResolveDateRange(datePreset ?? "all", fromDate, toDate);
+        var expenseQuery = _db.OtherExpenses.AsQueryable();
+        if (rangeStart.HasValue) expenseQuery = expenseQuery.Where(e => e.ExpenseDate >= rangeStart.Value);
+        if (rangeEnd.HasValue) expenseQuery = expenseQuery.Where(e => e.ExpenseDate <= rangeEnd.Value);
+        var expenseRows = await expenseQuery.ToListAsync(ct);
+        var totalOtherExpenses = Round2(expenseRows.Sum(e => e.Amount));
+        var otherExpensesCount = expenseRows.Count;
 
         var localRows = rows.Where(b => b.ShiftingType == "Local").ToList();
         var lineRows = rows.Where(b => b.ShiftingType == "Line").ToList();
@@ -203,6 +215,10 @@ public class BookingsController : ControllerBase
         var totalGstAmount = Round2(rows.Sum(b => b.GSTAmount));
         var totalRevenueIncludingGst = Round2(rows.Sum(b => b.TotalWithGST));
         var actualTokenCollected = Round2(rows.Sum(b => tokenMap.GetValueOrDefault(b.BookingId, 0m)));
+        var totalRefundAmount = Round2(rows.Sum(b => refundMap.GetValueOrDefault(b.BookingId, 0m)));
+        var refundedBookingsCount = rows.Count(b => refundMap.GetValueOrDefault(b.BookingId, 0m) > 0m);
+        var totalInsuranceAmount = Round2(rows.Sum(b => b.InsuranceAmount.HasValue && b.InsuranceAmount.Value > 0m ? b.InsuranceAmount.Value : 0m));
+        var insuredBookingsCount = rows.Count(b => b.InsuranceAmount.HasValue && b.InsuranceAmount.Value > 0m);
 
         var totalLocalShiftingAmount = Round2(localRows.Sum(b => b.TotalAmount));
         var totalLineShiftingAmount = Round2(lineRows.Sum(b => b.TotalAmount));
@@ -213,24 +229,35 @@ public class BookingsController : ControllerBase
         var totalLocalNetPayable = Round2(localRows.Sum(b => b.Financials?.LocalNetPayable ?? 0m));
         var totalLineNetPayable = Round2(lineRows.Sum(b => b.Financials?.LineNetPayable ?? 0m));
         var totalTds = Round2(rows.Sum(b => b.Financials?.TDSAmount ?? 0m));
-        var totalPackYatraRevenue = Round2(rows.Sum(b => b.Financials?.PackyatraRevenue ?? 0m));
         var localPackYatraRevenue = Round2(localRows.Sum(b => b.Financials?.PackyatraRevenue15 ?? 0m));
         var linePackYatraRevenue = Round2(lineRows.Sum(b => b.Financials?.PackyatraRevenue20 ?? 0m));
+        var totalPackYatraRevenue = Round2(
+            rows.Sum(b => b.Financials?.PackyatraRevenue ?? 0m) +
+            totalInsuranceAmount +
+            totalTds);
 
         var monthlySeries = rows.GroupBy(b => b.ShiftingDate.ToString("yyyy-MM"))
             .OrderBy(g => g.Key)
-            .Select(g => new
+            .Select(g =>
             {
-                month = g.Key,
-                baseRevenue = Round2(g.Sum(b => b.TotalAmount)),
-                gstAmount = Round2(g.Sum(b => b.GSTAmount)),
-                totalWithGst = Round2(g.Sum(b => b.TotalWithGST)),
-                localRevenue = Round2(g.Where(b => b.ShiftingType == "Local").Sum(b => b.Financials?.PackyatraRevenue15 ?? 0m)),
-                lineRevenue = Round2(g.Where(b => b.ShiftingType == "Line").Sum(b => b.Financials?.PackyatraRevenue20 ?? 0m)),
-                packyatraTotal = Round2(g.Sum(b => b.Financials?.PackyatraRevenue ?? 0m)),
-                localCount = g.Count(b => b.ShiftingType == "Local"),
-                lineCount = g.Count(b => b.ShiftingType == "Line"),
-                totalCount = g.Count()
+                var monthIns = Round2(g.Sum(b => b.InsuranceAmount.HasValue && b.InsuranceAmount.Value > 0m ? b.InsuranceAmount.Value : 0m));
+                var monthTds = Round2(g.Sum(b => b.Financials?.TDSAmount ?? 0m));
+                var monthPy = Round2(g.Sum(b => b.Financials?.PackyatraRevenue ?? 0m));
+                return new
+                {
+                    month = g.Key,
+                    baseRevenue = Round2(g.Sum(b => b.TotalAmount)),
+                    gstAmount = Round2(g.Sum(b => b.GSTAmount)),
+                    totalWithGst = Round2(g.Sum(b => b.TotalWithGST)),
+                    localRevenue = Round2(g.Where(b => b.ShiftingType == "Local").Sum(b => b.Financials?.PackyatraRevenue15 ?? 0m)),
+                    lineRevenue = Round2(g.Where(b => b.ShiftingType == "Line").Sum(b => b.Financials?.PackyatraRevenue20 ?? 0m)),
+                    insuranceAmount = monthIns,
+                    tdsAmount = monthTds,
+                    packyatraTotal = Round2(monthPy + monthIns + monthTds),
+                    localCount = g.Count(b => b.ShiftingType == "Local"),
+                    lineCount = g.Count(b => b.ShiftingType == "Line"),
+                    totalCount = g.Count()
+                };
             })
             .ToList();
 
@@ -285,7 +312,13 @@ public class BookingsController : ControllerBase
                 totalTds,
                 totalPackYatraRevenue,
                 localPackYatraRevenue,
-                linePackYatraRevenue
+                linePackYatraRevenue,
+                totalInsuranceAmount,
+                insuredBookingsCount,
+                totalRefundAmount,
+                refundedBookingsCount,
+                totalOtherExpenses,
+                otherExpensesCount
             },
             charts = new
             {
@@ -394,6 +427,7 @@ public class BookingsController : ControllerBase
                 totalAmount = b.TotalAmount,
                 gstAmount = b.GSTAmount,
                 totalWithGst = b.TotalWithGST,
+                insuranceAmount = b.InsuranceAmount,
                 actualTokenReceived,
                 vendorId = b.VendorId,
                 vendorName = b.Vendor?.VendorName ?? "",
@@ -463,6 +497,7 @@ public class BookingsController : ControllerBase
                 totalAmount = b.TotalAmount,
                 gstAmount = b.GSTAmount,
                 totalWithGst = b.TotalWithGST,
+                insuranceAmount = b.InsuranceAmount,
                 vendorId = b.VendorId,
                 vendorName = b.Vendor?.VendorName ?? "",
                 remarks = b.Remarks
@@ -591,6 +626,16 @@ public class BookingsController : ControllerBase
             var shiftingType = typeRaw == "local" ? "Local" : typeRaw == "line" ? "Line" : "";
             var amtRaw = (raw.TotalAmount?.ToString() ?? "").Replace("₹", "").Replace(",", "").Trim();
             var hasAmt = decimal.TryParse(amtRaw, out var totalAmount);
+            var insRaw = (raw.InsuranceAmount?.ToString() ?? "").Replace("₹", "").Replace(",", "").Trim();
+            decimal? insuranceAmount = null;
+            var hasInvalidIns = false;
+            if (!string.IsNullOrEmpty(insRaw))
+            {
+                if (decimal.TryParse(insRaw, out var parsedIns) && parsedIns >= 0m)
+                    insuranceAmount = Round2(parsedIns);
+                else
+                    hasInvalidIns = true;
+            }
             var vendorName = (raw.VendorName ?? "").Trim();
 
             var issues = new List<string>();
@@ -601,6 +646,7 @@ public class BookingsController : ControllerBase
             if (string.IsNullOrEmpty(shiftingType)) issues.Add("Shifting Type must be Local or Line");
             if (!hasGst || !settings.AllowedGstRates.Contains(gstPct)) issues.Add("Invalid GST %");
             if (!hasAmt || totalAmount <= 0) issues.Add("Total Amount must be greater than 0");
+            if (hasInvalidIns) issues.Add("Insurance Amount must be a valid non-negative number");
             if (string.IsNullOrEmpty(vendorName)) issues.Add("Missing Vendor Name");
 
             if (issues.Count > 0)
@@ -640,7 +686,7 @@ public class BookingsController : ControllerBase
             }
 
             await _repo.CreateWithFinancialsAsync(
-                new CreateBookingRequest(customerName, shiftingDate.Value, shiftingFrom, shiftingTo, gstPct, shiftingType, totalAmount, vendor.VendorId, raw.Remarks),
+                new CreateBookingRequest(customerName, shiftingDate.Value, shiftingFrom, shiftingTo, gstPct, shiftingType, totalAmount, vendor.VendorId, raw.Remarks, insuranceAmount),
                 actor,
                 ct);
 

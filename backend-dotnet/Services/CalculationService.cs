@@ -18,7 +18,7 @@ public class CalculationSettingsConfig
     public decimal LineVendorSharePct { get; init; } = 80m;
     public decimal LineTdsPct { get; init; } = 1m;
     public decimal LinePackyatraPct { get; init; } = 20m;
-    public decimal[] AllowedGstRates { get; init; } = [0m, 10m, 18m];
+    public decimal[] AllowedGstRates { get; init; } = [0m, 5m, 10m, 18m];
 }
 
 public class CalculationService : ICalculationService
@@ -37,7 +37,7 @@ public class CalculationService : ICalculationService
                 .Select(s => decimal.TryParse(s, out var v) ? v : -1m)
                 .Where(v => v >= 0m)
                 .ToArray()
-            : [0m, 10m, 18m];
+            : [0m, 5m, 10m, 18m];
 
         return new CalculationSettingsConfig
         {
@@ -47,7 +47,7 @@ public class CalculationService : ICalculationService
             LineVendorSharePct = ParsePct("LINE_VENDOR_SHARE_PCT", 80m),
             LineTdsPct = ParsePct("LINE_TDS_PCT", 1m),
             LinePackyatraPct = ParsePct("LINE_PACKYATRA_PCT", 20m),
-            AllowedGstRates = gstRates.Length > 0 ? gstRates : [0m, 10m, 18m]
+            AllowedGstRates = gstRates.Length > 0 ? gstRates : [0m, 5m, 10m, 18m]
         };
     }
 

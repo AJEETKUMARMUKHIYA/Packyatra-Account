@@ -34,6 +34,7 @@ import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import MoneyOffOutlinedIcon from '@mui/icons-material/MoneyOffOutlined';
 import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
@@ -70,6 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/token-payments', label: 'Token Payments', icon: <PaymentsOutlinedIcon fontSize="small" /> },
       { to: '/vendors', label: 'Vendor Management', icon: <LocalShippingOutlinedIcon fontSize="small" /> },
       { to: '/vendor-payments', label: 'Vendor Payments', icon: <AccountBalanceWalletOutlinedIcon fontSize="small" /> },
+      { to: '/other-expenses', label: 'Other Expenses', icon: <MoneyOffOutlinedIcon fontSize="small" /> },
     ],
   },
   {
@@ -103,6 +105,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/token-payments': 'Token Payment Management',
   '/vendors': 'Vendor Management',
   '/vendor-payments': 'Vendor Payment Management',
+  '/other-expenses': 'Other Expenses Management',
   '/packyatra-revenue': 'PackYatra Revenue Management',
   '/gst': 'GST Management & Remittances',
   '/tds': 'TDS Management',

@@ -13,6 +13,7 @@ import { BookingManagementPage } from './pages/BookingManagementPage.tsx';
 import { TokenPaymentsPage } from './pages/TokenPaymentsPage.tsx';
 import { VendorManagementPage } from './pages/VendorManagementPage.tsx';
 import { VendorPaymentsPage } from './pages/VendorPaymentsPage.tsx';
+import { OtherExpensesPage } from './pages/OtherExpensesPage.tsx';
 import { PackYatraRevenuePage } from './pages/PackYatraRevenuePage.tsx';
 import { GstManagementPage } from './pages/GstManagementPage.tsx';
 import { TdsManagementPage } from './pages/TdsManagementPage.tsx';
@@ -64,6 +65,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/token-payments" element={<TokenPaymentsPage />} />
         <Route path="/vendors" element={<VendorManagementPage />} />
         <Route path="/vendor-payments" element={<VendorPaymentsPage />} />
+        <Route path="/other-expenses" element={<OtherExpensesPage />} />
         <Route path="/packyatra-revenue" element={<PackYatraRevenuePage />} />
         <Route path="/gst" element={<GstManagementPage />} />
         <Route path="/tds" element={<TdsManagementPage />} />

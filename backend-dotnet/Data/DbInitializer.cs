@@ -33,6 +33,39 @@ CREATE TABLE GSTRemittances (
     Remarks NVARCHAR(300) NOT NULL DEFAULT N'',
     CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CreatedBy NVARCHAR(150) NOT NULL DEFAULT N'system'
+);
+IF COL_LENGTH('Bookings', 'InsuranceAmount') IS NULL
+    ALTER TABLE Bookings ADD InsuranceAmount DECIMAL(18,2) NULL;
+IF OBJECT_ID('TokenRefunds', 'U') IS NULL
+CREATE TABLE TokenRefunds (
+    TokenRefundId INT IDENTITY(1,1) PRIMARY KEY,
+    BookingId INT NOT NULL FOREIGN KEY REFERENCES Bookings(BookingId) ON DELETE CASCADE,
+    RefundAmount DECIMAL(18,2) NOT NULL CHECK (RefundAmount > 0),
+    RefundDate DATE NOT NULL,
+    PaymentMode NVARCHAR(30) NOT NULL,
+    TransactionReference NVARCHAR(120) NOT NULL DEFAULT N'',
+    Remarks NVARCHAR(300) NOT NULL DEFAULT N'',
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CreatedBy NVARCHAR(150) NOT NULL DEFAULT N'system',
+    ModifiedBy NVARCHAR(150) NOT NULL DEFAULT N'system'
+);
+IF OBJECT_ID('OtherExpenses', 'U') IS NULL
+CREATE TABLE OtherExpenses (
+    OtherExpenseId INT IDENTITY(1,1) PRIMARY KEY,
+    ExpenseDate DATE NOT NULL,
+    Category NVARCHAR(100) NOT NULL,
+    Title NVARCHAR(250) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL CHECK (Amount > 0),
+    PaymentMode NVARCHAR(30) NOT NULL,
+    PaidTo NVARCHAR(150) NOT NULL DEFAULT N'',
+    ReferenceNumber NVARCHAR(120) NOT NULL DEFAULT N'',
+    Remarks NVARCHAR(500) NOT NULL DEFAULT N'',
+    IsDeleted BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CreatedBy NVARCHAR(150) NOT NULL DEFAULT N'system',
+    ModifiedBy NVARCHAR(150) NOT NULL DEFAULT N'system'
 );");
 
             // 1. Seed built-in roles idempotently
@@ -96,6 +129,7 @@ CREATE TABLE GSTRemittances (
             var defaultRates = new[]
             {
                 new GSTRate { Percentage = 0m, Label = "0% Exempt / Non-GST", IsActive = true },
+                new GSTRate { Percentage = 5m, Label = "5% Reduced / GTA Shifting GST", IsActive = true },
                 new GSTRate { Percentage = 10m, Label = "10% Composite Shifting GST", IsActive = true },
                 new GSTRate { Percentage = 18m, Label = "18% Standard Relocation GST", IsActive = true }
             };
@@ -118,7 +152,7 @@ CREATE TABLE GSTRemittances (
                 ("LINE_VENDOR_SHARE_PCT", "80", "Vendor share percentage for Line shifting"),
                 ("LINE_TDS_PCT", "1", "TDS percentage deducted on Line vendor share"),
                 ("LINE_PACKYATRA_PCT", "20", "PackYatra revenue share percentage for Line shifting"),
-                ("GST_RATES", "0,10,18", "Allowed GST slab percentages")
+                ("GST_RATES", "0,5,10,18", "Allowed GST slab percentages")
             };
             foreach (var (key, value, desc) in defaultSettings)
             {

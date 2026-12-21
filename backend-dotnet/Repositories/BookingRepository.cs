@@ -74,6 +74,7 @@ public class BookingRepository : IBookingRepository
             TotalAmount = res.BaseAmount,
             GSTAmount = res.GSTAmount,
             TotalWithGST = res.TotalWithGST,
+            InsuranceAmount = NormalizeInsuranceAmount(req.InsuranceAmount),
             VendorId = req.VendorId,
             Remarks = req.Remarks ?? string.Empty,
             CreatedBy = actorEmail,
@@ -140,6 +141,7 @@ public class BookingRepository : IBookingRepository
         booking.TotalAmount = res.BaseAmount;
         booking.GSTAmount = res.GSTAmount;
         booking.TotalWithGST = res.TotalWithGST;
+        booking.InsuranceAmount = NormalizeInsuranceAmount(req.InsuranceAmount);
         booking.VendorId = req.VendorId;
         booking.Remarks = req.Remarks ?? string.Empty;
         booking.ModifiedDate = DateTime.UtcNow;
@@ -193,5 +195,13 @@ public class BookingRepository : IBookingRepository
         booking.ModifiedDate = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    private static decimal? NormalizeInsuranceAmount(decimal? amount)
+    {
+        if (!amount.HasValue) return null;
+        if (amount.Value < 0m)
+            throw new ArgumentException("Insurance Amount must be a valid non-negative amount.");
+        return Math.Round(amount.Value, 2, MidpointRounding.AwayFromZero);
     }
 }

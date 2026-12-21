@@ -86,6 +86,15 @@ CREATE TABLE GSTRates (
     IsActive BIT NOT NULL DEFAULT 1
 );
 
+IF NOT EXISTS (SELECT 1 FROM GSTRates WHERE Percentage = 0.00)
+    INSERT INTO GSTRates (Percentage, Label, IsActive) VALUES (0.00, N'0% Exempt / Non-GST', 1);
+IF NOT EXISTS (SELECT 1 FROM GSTRates WHERE Percentage = 5.00)
+    INSERT INTO GSTRates (Percentage, Label, IsActive) VALUES (5.00, N'5% Reduced / GTA Shifting GST', 1);
+IF NOT EXISTS (SELECT 1 FROM GSTRates WHERE Percentage = 10.00)
+    INSERT INTO GSTRates (Percentage, Label, IsActive) VALUES (10.00, N'10% Composite Shifting GST', 1);
+IF NOT EXISTS (SELECT 1 FROM GSTRates WHERE Percentage = 18.00)
+    INSERT INTO GSTRates (Percentage, Label, IsActive) VALUES (18.00, N'18% Standard Relocation GST', 1);
+
 CREATE TABLE ApplicationSettings (
     SettingId INT IDENTITY(1,1) PRIMARY KEY,
     SettingKey NVARCHAR(80) NOT NULL UNIQUE,
@@ -96,6 +105,10 @@ CREATE TABLE ApplicationSettings (
     CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system',
     ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
 );
+
+IF NOT EXISTS (SELECT 1 FROM ApplicationSettings WHERE SettingKey = N'GST_RATES')
+    INSERT INTO ApplicationSettings (SettingKey, SettingValue, Description)
+    VALUES (N'GST_RATES', N'0,5,10,18', N'Allowed GST slab percentages');
 
 CREATE TABLE Bookings (
     BookingId INT IDENTITY(1,1) PRIMARY KEY,
@@ -111,6 +124,7 @@ CREATE TABLE Bookings (
     TotalAmount DECIMAL(18,2) NOT NULL,
     GSTAmount DECIMAL(18,2) NOT NULL,
     TotalWithGST DECIMAL(18,2) NOT NULL,
+    InsuranceAmount DECIMAL(18,2) NULL,
     VendorId INT NOT NULL FOREIGN KEY REFERENCES Vendors(VendorId),
     Remarks NVARCHAR(500) NOT NULL DEFAULT '',
     IsDeleted BIT NOT NULL DEFAULT 0,
@@ -160,6 +174,23 @@ CREATE TABLE TokenPayments (
     ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
 );
 
+CREATE TABLE TokenRefunds (
+    TokenRefundId INT IDENTITY(1,1) PRIMARY KEY,
+    BookingId INT NOT NULL FOREIGN KEY REFERENCES Bookings(BookingId) ON DELETE CASCADE,
+    RefundAmount DECIMAL(18,2) NOT NULL CHECK (RefundAmount > 0),
+    RefundDate DATE NOT NULL,
+    PaymentMode NVARCHAR(30) NOT NULL,
+    TransactionReference NVARCHAR(120) NOT NULL DEFAULT '',
+    Remarks NVARCHAR(300) NOT NULL DEFAULT '',
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system',
+    ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
+);
+
+CREATE INDEX IX_TokenRefunds_BookingId ON TokenRefunds(BookingId);
+CREATE INDEX IX_TokenRefunds_RefundDate ON TokenRefunds(RefundDate);
+
 CREATE TABLE VendorPayments (
     VendorPaymentId INT IDENTITY(1,1) PRIMARY KEY,
     BookingId INT NOT NULL FOREIGN KEY REFERENCES Bookings(BookingId) ON DELETE CASCADE,
@@ -190,11 +221,49 @@ CREATE TABLE TDSRecords (
     TDSAmount DECIMAL(18,2) NOT NULL,
     FinancialYear NVARCHAR(15) NOT NULL,
     PaymentStatus NVARCHAR(40) NOT NULL DEFAULT 'Accrued',
+    DepositedDate DATE NULL,
+    ChallanNumber NVARCHAR(120) NOT NULL DEFAULT '',
     CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system',
     ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
 );
+
+CREATE TABLE GSTRemittances (
+    GSTRemittanceId INT IDENTITY(1,1) PRIMARY KEY,
+    PeriodMonth NVARCHAR(7) NOT NULL,
+    GSTPercentage DECIMAL(5,2) NOT NULL,
+    AmountDeposited DECIMAL(18,2) NOT NULL,
+    DepositedDate DATE NOT NULL,
+    ChallanReference NVARCHAR(120) NOT NULL DEFAULT '',
+    Remarks NVARCHAR(300) NOT NULL DEFAULT '',
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
+);
+
+CREATE INDEX IX_GSTRemittances_PeriodMonth ON GSTRemittances(PeriodMonth);
+CREATE INDEX IX_GSTRemittances_DepositedDate ON GSTRemittances(DepositedDate);
+
+CREATE TABLE OtherExpenses (
+    OtherExpenseId INT IDENTITY(1,1) PRIMARY KEY,
+    ExpenseDate DATE NOT NULL,
+    Category NVARCHAR(100) NOT NULL,
+    Title NVARCHAR(250) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL CHECK (Amount > 0),
+    PaymentMode NVARCHAR(30) NOT NULL,
+    PaidTo NVARCHAR(150) NOT NULL DEFAULT '',
+    ReferenceNumber NVARCHAR(120) NOT NULL DEFAULT '',
+    Remarks NVARCHAR(500) NOT NULL DEFAULT '',
+    IsDeleted BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    ModifiedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CreatedBy NVARCHAR(150) NOT NULL DEFAULT 'system',
+    ModifiedBy NVARCHAR(150) NOT NULL DEFAULT 'system'
+);
+
+CREATE INDEX IX_OtherExpenses_ExpenseDate ON OtherExpenses(ExpenseDate);
+CREATE INDEX IX_OtherExpenses_Category ON OtherExpenses(Category);
+CREATE INDEX IX_OtherExpenses_IsDeleted ON OtherExpenses(IsDeleted);
 
 CREATE TABLE AuditLogs (
     AuditLogId BIGINT IDENTITY(1,1) PRIMARY KEY,

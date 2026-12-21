@@ -16,9 +16,11 @@ public class PackYatraDbContext : DbContext
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingFinancial> BookingFinancials => Set<BookingFinancial>();
     public DbSet<TokenPayment> TokenPayments => Set<TokenPayment>();
+    public DbSet<TokenRefund> TokenRefunds => Set<TokenRefund>();
     public DbSet<VendorPayment> VendorPayments => Set<VendorPayment>();
     public DbSet<TDSRecord> TDSRecords => Set<TDSRecord>();
     public DbSet<GSTRemittance> GSTRemittances => Set<GSTRemittance>();
+    public DbSet<OtherExpense> OtherExpenses => Set<OtherExpense>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -43,5 +45,19 @@ public class PackYatraDbContext : DbContext
         modelBuilder.Entity<ApplicationSetting>()
             .HasIndex(s => s.SettingKey)
             .IsUnique();
+
+        modelBuilder.Entity<TokenRefund>(e =>
+        {
+            e.HasIndex(r => r.BookingId);
+            e.HasIndex(r => r.RefundDate);
+        });
+
+        modelBuilder.Entity<OtherExpense>(e =>
+        {
+            e.HasIndex(x => x.ExpenseDate);
+            e.HasIndex(x => x.Category);
+            e.HasIndex(x => x.IsDeleted);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
     }
 }

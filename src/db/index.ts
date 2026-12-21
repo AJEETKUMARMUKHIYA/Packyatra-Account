@@ -300,6 +300,23 @@ if (!dbInstance) {
       created_by TEXT NOT NULL DEFAULT 'system'
     );
 
+    CREATE TABLE IF NOT EXISTS other_expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      expense_date TEXT NOT NULL,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      amount TEXT NOT NULL,
+      payment_mode TEXT NOT NULL,
+      paid_to TEXT NOT NULL DEFAULT '',
+      reference_number TEXT NOT NULL DEFAULT '',
+      remarks TEXT NOT NULL DEFAULT '',
+      is_deleted INTEGER NOT NULL DEFAULT 0,
+      created_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      modified_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_by TEXT NOT NULL DEFAULT 'system',
+      modified_by TEXT NOT NULL DEFAULT 'system'
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       entity_type TEXT NOT NULL,

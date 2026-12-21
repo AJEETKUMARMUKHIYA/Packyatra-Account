@@ -12,6 +12,7 @@ import { vendorsRouter } from './src/routes/vendorsRouter.ts';
 import { paymentsRouter } from './src/routes/paymentsRouter.ts';
 import { taxReportsRouter } from './src/routes/taxReportsRouter.ts';
 import { adminRouter } from './src/routes/adminRouter.ts';
+import { expensesRouter } from './src/routes/expensesRouter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,6 +99,7 @@ async function startServer() {
   // Protected API routes (Cookie session + Role-Based Authorization, no JWT Bearer)
   app.use('/api/bookings', requireAuth, bookingsRouter);
   app.use('/api/vendors', requireAuth, vendorsRouter);
+  app.use('/api/expenses', requireAuth, expensesRouter);
   app.use('/api', requireAuth, paymentsRouter);
   app.use('/api', requireAuth, taxReportsRouter);
   app.use('/api', requireAuth, adminRouter);

@@ -453,19 +453,27 @@ public partial class TaxReportsController : ControllerBase
         CancellationToken ct)
     {
         var rows = await FetchFilteredBookingsAsync(shiftingType, vendorId, gstPercentage, month, datePreset, fromDate, toDate, ct);
-        var items = rows.Select(b => new
+        var items = rows.Select(b =>
         {
-            bookingId = b.BookingId,
-            serialNo = b.SerialNo,
-            bookingNumber = b.BookingNumber,
-            shiftingDate = b.ShiftingDate.ToString("yyyy-MM-dd"),
-            customerName = b.CustomerName,
-            vendorName = b.Vendor?.VendorName ?? "",
-            shiftingType = b.ShiftingType,
-            totalAmount = b.TotalAmount,
-            packyatraRevenue15 = b.Financials?.PackyatraRevenue15 ?? 0m,
-            packyatraRevenue20 = b.Financials?.PackyatraRevenue20 ?? 0m,
-            packyatraRevenue = b.Financials?.PackyatraRevenue ?? 0m
+            var insuranceAmount = b.InsuranceAmount.HasValue && b.InsuranceAmount.Value > 0m ? b.InsuranceAmount.Value : 0m;
+            var tdsAmount = b.Financials?.TDSAmount ?? 0m;
+            var basePackyatraRevenue = b.Financials?.PackyatraRevenue ?? 0m;
+            return new
+            {
+                bookingId = b.BookingId,
+                serialNo = b.SerialNo,
+                bookingNumber = b.BookingNumber,
+                shiftingDate = b.ShiftingDate.ToString("yyyy-MM-dd"),
+                customerName = b.CustomerName,
+                vendorName = b.Vendor?.VendorName ?? "",
+                shiftingType = b.ShiftingType,
+                totalAmount = b.TotalAmount,
+                packyatraRevenue15 = b.Financials?.PackyatraRevenue15 ?? 0m,
+                packyatraRevenue20 = b.Financials?.PackyatraRevenue20 ?? 0m,
+                insuranceAmount,
+                tdsAmount,
+                packyatraRevenue = Round2(basePackyatraRevenue + insuranceAmount + tdsAmount)
+            };
         });
 
         return Ok(new { items });

@@ -5,6 +5,7 @@ import {
   bookingFinancials,
   bookings,
   customers,
+  otherExpenses,
   tdsRecords,
   tokenPayments,
   tokenRefunds,
@@ -288,6 +289,21 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
       vendorMap.set(b.vendorName, vEntry);
     }
 
+    const query = req.query as Record<string, unknown>;
+    const datePreset = typeof query.datePreset === 'string' ? query.datePreset : 'all';
+    const fromDate = typeof query.fromDate === 'string' ? query.fromDate : undefined;
+    const toDate = typeof query.toDate === 'string' ? query.toDate : undefined;
+    const { startDate, endDate } = resolveDateRange(datePreset, fromDate, toDate);
+    const expenseConditions = [eq(otherExpenses.isDeleted, false)];
+    if (startDate) expenseConditions.push(gte(otherExpenses.expenseDate, startDate));
+    if (endDate) expenseConditions.push(lte(otherExpenses.expenseDate, endDate));
+    const expenseRows = await db
+      .select({ amount: otherExpenses.amount })
+      .from(otherExpenses)
+      .where(and(...expenseConditions));
+    const totalOtherExpenses = expenseRows.reduce((s, r) => round2(s + Number(r.amount || 0)), 0);
+    const otherExpensesCount = expenseRows.length;
+
     const monthlySeries = Array.from(monthlyMap.values()).sort((a, b) => a.month.localeCompare(b.month));
     const gstSummary = Array.from(gstMap.values()).sort((a, b) => a.percentage - b.percentage);
     const vendorPaymentSummary = Array.from(vendorMap.values()).sort((a, b) => b.netPayable - a.netPayable);
@@ -315,6 +331,8 @@ bookingsRouter.get('/summary', async (req: AuthRequest, res) => {
         insuredBookingsCount,
         totalRefundAmount,
         refundedBookingsCount,
+        totalOtherExpenses,
+        otherExpensesCount,
       },
       charts: {
         monthlyRevenue: monthlySeries,

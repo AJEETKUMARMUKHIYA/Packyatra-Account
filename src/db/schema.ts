@@ -245,6 +245,23 @@ export const gstRemittances = pgTable('gst_remittances', {
   createdBy: text('created_by').notNull().default('system'),
 });
 
+export const otherExpenses = pgTable('other_expenses', {
+  id: serial('id').primaryKey(),
+  expenseDate: text('expense_date').notNull(), // YYYY-MM-DD
+  category: text('category').notNull(),
+  title: text('title').notNull(),
+  amount: numeric('amount', { precision: 18, scale: 2 }).notNull(),
+  paymentMode: text('payment_mode').notNull(), // UPI, NEFT, RTGS, IMPS, Cash, Cheque, Card
+  paidTo: text('paid_to').notNull().default(''),
+  referenceNumber: text('reference_number').notNull().default(''),
+  remarks: text('remarks').notNull().default(''),
+  isDeleted: boolean('is_deleted').notNull().default(false),
+  createdDate: timestamp('created_date').defaultNow().notNull(),
+  modifiedDate: timestamp('modified_date').defaultNow().notNull(),
+  createdBy: text('created_by').notNull().default('system'),
+  modifiedBy: text('modified_by').notNull().default('system'),
+});
+
 export const auditLogs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   entityType: text('entity_type').notNull(),
