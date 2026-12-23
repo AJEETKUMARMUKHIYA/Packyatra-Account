@@ -16,7 +16,15 @@ function resolveApiBaseUrl(): string {
     import.meta.env.VITE_BACKEND_URL ||
     ''
   ).trim();
-  if (!configured) return '/api';
+  if (!configured) {
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname.toLowerCase();
+      if (host === 'account.packyatra.com' || host === 'www.account.packyatra.com') {
+        return 'https://account.packyatra.in/api';
+      }
+    }
+    return '/api';
+  }
 
   const trimmed = configured.length > 1 ? configured.replace(/\/+$/, '') : configured;
   if (/^https?:\/\//i.test(trimmed)) {
